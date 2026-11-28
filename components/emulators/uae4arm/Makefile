@@ -18,7 +18,7 @@ include ../../../make-rules/z3660.mk
 SRC       = $(BUILD_DIR)/src
 QEMU_ARM ?= $(HOME)/opt/qemu/usr/bin/qemu-arm
 # the core 1 harness (bench.h, lscript.ld) and the firmware's BSP
-Z3660_CORE1 ?= $(abspath ../../../../amix-gate/usr/src/firmware/core1)
+Z3660_CORE1 ?= $(AMIX_GATE)/usr/src/firmware/core1
 # Z3660 and ARM: make-rules/z3660.mk
 ZLIB_TGZ     = $(abspath ../../library/zlib/zlib-1.3.1.tar.gz)
 C1MAKE       = PATH=$(ARM):$$PATH $(MAKE) -f $(CURDIR)/files/core1/Makefile SRC=$(SRC) \

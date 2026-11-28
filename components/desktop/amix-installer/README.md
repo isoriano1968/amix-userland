@@ -130,6 +130,17 @@ out (0.9.1). The Build tab builds userland with gcc 14 only; a component
 whose Makefile also uses gcc 2.7.2.3 (x11/x11r6.3) needs developer/amix/gcc-27
 (`/opt/amix-cross/bin` or `GCC27_TOOLS`). Kernels and drivers are never built
 here: they need gcc 2.7.2.3 and come with the install's kernel step.
+Components whose Makefile names `AMIX_GATE` (audio/libmikmod,
+audio/pt2-clone, demos/halloween, demos/lamerintro, emulators/uae4arm) take
+core 1's headers from amix-gate: an amix-gate checkout beside your own
+amix-userland checkout is used as it is, else the Build tab fetches
+`usr/src/firmware/core1` of amix-gate (a sparse clone of a few MB) into
+`~/.cache/amix-installer/src/amix-gate` (0.9.4).
+
+The component list puts what changed in amix-userland since it was
+published first, marked **Updated** (a newer version, or new commits), with
+the date and subject of its newest commit, then **New** for what was never
+published; the group's description counts both (0.9.4).
 
 ## Needs
 

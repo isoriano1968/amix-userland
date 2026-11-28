@@ -35,6 +35,10 @@ from . import plan
 CACHE = os.path.expanduser(os.environ.get("AMIX_INSTALLER_CACHE", "~/.cache/amix-installer"))
 LOCAL_REPO = os.path.expanduser(os.environ.get("AMIX_LOCAL_REPO", "~/.local/share/amix-installer/repo"))
 DEFAULT_SOURCE = "https://github.com/isoriano1968/amix-userland.git"
+# amix-gate: core 1's headers (zzgl.h, bench.h) for the recipes that name
+# AMIX_GATE; only that folder is checked out
+GATE_URL = "https://github.com/isoriano1968/amix-gate.git"
+GATE_PART = "usr/src/firmware/core1"
 PUBLISHER = "amix"
 SYSROOT_MARK = "etc/amix-sysroot.release"
 # host components (the manifest's "host" key): programs of the PC, packaged
@@ -82,6 +86,42 @@ def needs_gcc27(comp_dir):
             return "GCC27_TOOLS" in f.read()
     except OSError:
         return False
+
+
+def needs_gate(comp_dir):
+    """Does the component's Makefile take headers from amix-gate (AMIX_GATE)?"""
+    try:
+        with open(os.path.join(comp_dir, "Makefile")) as f:
+            return "AMIX_GATE" in f.read()
+    except OSError:
+        return False
+
+
+def gate_dir(src, log=None):
+    """amix-gate for src's recipes: a checkout beside src (src's own, used as
+    it is), else a copy in the cache (CACHE/src/amix-gate, only GATE_PART
+    checked out), cloned or fetched to origin/HEAD; returns the directory."""
+    beside = os.path.join(os.path.dirname(os.path.abspath(src)), "amix-gate")
+    if (os.path.abspath(os.path.dirname(src)) != os.path.join(CACHE, "src")
+            and os.path.isdir(os.path.join(beside, GATE_PART))):
+        _say(log, "amix-gate: %s (beside the source, used as it is)" % beside)
+        return beside
+    d = os.path.join(CACHE, "src", "amix-gate")
+    if not os.path.isdir(os.path.join(d, ".git")):
+        os.makedirs(os.path.dirname(d), exist_ok=True)
+        _say(log, "git clone %s (%s only)" % (GATE_URL, GATE_PART))
+        _run(["git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", GATE_URL, d], log)
+        _run(["git", "-C", d, "sparse-checkout", "set", GATE_PART], log)
+    else:
+        _say(log, "git fetch %s" % GATE_URL)
+        _run(["git", "-C", d, "fetch", "--quiet", "origin"], log)
+    _run(["git", "-C", d, "checkout", "--quiet", "--detach", "origin/HEAD"], log)
+    head = subprocess.run(["git", "-C", d, "rev-parse", "--short", "HEAD"], stdout=subprocess.PIPE,
+                          universal_newlines=True).stdout.strip()
+    if not os.path.isdir(os.path.join(d, GATE_PART)):
+        raise BuildError("%s has no %s" % (GATE_URL, GATE_PART))
+    _say(log, "amix-gate: %s at %s" % (d, head))
+    return d
 
 
 def base_sysroot():
@@ -277,6 +317,28 @@ def source_revision(src, comp_dir):
     except (OSError, subprocess.CalledProcessError):
         return None, False
     return int(n or 0), dirty
+
+
+def last_change(src, comp_dir):
+    """The newest commit of the component: (date YYYY-MM-DD, subject), or None."""
+    rel = os.path.relpath(comp_dir, src)
+    try:
+        out = subprocess.check_output(["git", "-C", src, "log", "-1", "--format=%cs%x09%s", "HEAD", "--", rel],
+                                      universal_newlines=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    date, _, subject = out.partition("\t")
+    return (date, subject) if date else None
+
+
+# the order of compare()'s states in a list: what changed since it was
+# published first, then what was never published, then the rest
+STATE_ORDER = {"newer": 0, "changed": 0, "new": 1, "same": 2}
+
+
+def updated(rows):
+    """compare()'s rows sorted by STATE_ORDER, by stem within each."""
+    return sorted(rows, key=lambda r: (STATE_ORDER.get(r[4], 3), r[0]))
 
 
 # -- repositories ----------------------------------------------------------------
@@ -655,6 +717,8 @@ def build(src, stem, repo, log=None):
             raise BuildError("%s needs gcc 2.7.2.3 as well (developer/amix/gcc-27, "
                              "/opt/amix-cross/bin, or GCC27_TOOLS)" % stem)
         env["GCC27_TOOLS"] = toolchain27()
+    if needs_gate(d):
+        env["AMIX_GATE"] = gate_dir(src, log)
     _say(log, "== building %s" % stem)
     # build, then stage: not every component's stage target depends on its build
     _run([gmake(), "-C", d, "build"], log, env=env)

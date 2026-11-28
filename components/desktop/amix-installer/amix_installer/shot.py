@@ -137,6 +137,8 @@ def run(win, outdir):
             b.rows = [("sysutils/amixtop", "2,2.1-1", "2", "3.1", "changed"),
                       ("library/zlib", "1.3.1,2.1-5", "1.3.2", "6", "newer"),
                       ("demos/halloween", None, "1", "7", "new")]
+            b.changes = {"sysutils/amixtop": ("2026-11-20", "amixtop: the load average from the kernel"),
+                         "library/zlib": ("2026-11-18", "zlib 1.3.2")}
             b.chosen = {"sysutils/amixtop"}
             b.lines = ["sysroot: library/amixc99 2,2.1-14", "sysroot: library/ncurses 6.5,2.1-9.1",
                        "== building sysutils/amixtop", "amix-cpu-scan: 1 files, none with 68040/060-only instructions",

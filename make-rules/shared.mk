@@ -21,6 +21,12 @@ export AMIX_SYSROOT
 AMIX_CPU_BASELINE = -mcpu=68020 -mtune=68060 -fexcess-precision=fast
 CPU_SCAN = OBJDUMP=$(AMIX_TOOLS)/m68k-elf-objdump $(abspath $(dir $(lastword $(MAKEFILE_LIST)))../tools/amix-cpu-scan)
 
+# amix-gate, for the recipes that take core 1's headers from it (zzgl.h, bench.h):
+# beside amix-userland, or AMIX_GATE (the Build tab fetches a copy and sets it)
+ifeq ($(strip $(AMIX_GATE)),)
+override AMIX_GATE := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))../../amix-gate)
+endif
+
 # out of the source tree, one per component; git ignores them
 BUILD_DIR  = $(CURDIR)/build
 STAGE_DIR  = $(CURDIR)/build/stage

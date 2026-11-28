@@ -267,6 +267,59 @@ class Gcc27(unittest.TestCase):
         self.assertFalse(build.needs_gcc27(os.path.join(ROOT, "components/sysutils/amixtop")))
 
 
+class Gate(unittest.TestCase):
+    def test_needs(self):
+        self.assertTrue(build.needs_gate(os.path.join(ROOT, "components/audio/pt2-clone")))
+        self.assertTrue(build.needs_gate(os.path.join(ROOT, "components/audio/libmikmod")))
+        self.assertFalse(build.needs_gate(os.path.join(ROOT, "components/sysutils/amixtop")))
+
+    def test_beside_a_checkout(self):
+        """A checkout of amix-gate beside the user's source is used as it is."""
+        with tempfile.TemporaryDirectory() as t:
+            src = os.path.join(t, "amix-userland")
+            checkout(src, {"library/a": ("1.0", [])})
+            os.makedirs(os.path.join(t, "amix-gate", build.GATE_PART))
+            self.assertEqual(build.gate_dir(src), os.path.join(t, "amix-gate"))
+
+    def test_cache_copy(self):
+        """Else a copy in the cache, from GATE_URL, only GATE_PART checked out."""
+        with tempfile.TemporaryDirectory() as t:
+            up = os.path.join(t, "up")
+            os.makedirs(os.path.join(up, build.GATE_PART))
+            os.makedirs(os.path.join(up, "usr/src/uts"))
+            for f in (os.path.join(build.GATE_PART, "zzgl.h"), "usr/src/uts/big.c"):
+                with open(os.path.join(up, f), "w") as fh:
+                    fh.write("x\n")
+            git(up, "init", "-q")
+            git(up, "-c", "user.name=t", "-c", "user.email=t@t", "add", ".")
+            git(up, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "one")
+            src = os.path.join(t, "amix-userland")
+            checkout(src, {"library/a": ("1.0", [])})
+            old = build.CACHE, build.GATE_URL
+            build.CACHE, build.GATE_URL = os.path.join(t, "cache"), "file://" + up
+            try:
+                d = build.gate_dir(src)
+                self.assertEqual(d, os.path.join(t, "cache", "src", "amix-gate"))
+                self.assertTrue(os.path.isfile(os.path.join(d, build.GATE_PART, "zzgl.h")))
+                self.assertFalse(os.path.exists(os.path.join(d, "usr/src/uts")))
+                self.assertEqual(build.gate_dir(src), d)          # fetched the second time
+            finally:
+                build.CACHE, build.GATE_URL = old
+
+
+class Updated(unittest.TestCase):
+    def test_order_and_last_change(self):
+        rows = [("x/s", "1", "1", "1", "same"), ("x/n", None, "1", "1", "new"),
+                ("x/c", "1", "1", "2", "changed"), ("x/b", "1", "2", "2", "newer")]
+        self.assertEqual([r[0] for r in build.updated(rows)], ["x/b", "x/c", "x/n", "x/s"])
+        with tempfile.TemporaryDirectory() as t:
+            checkout(t, {"library/a": ("1.0", [])})
+            date, subject = build.last_change(t, os.path.join(t, "components/library/a"))
+            self.assertRegex(date, r"^\d{4}-\d\d-\d\d$")
+            self.assertEqual(subject, "one")
+            self.assertIsNone(build.last_change(t, os.path.join(t, "components/none")))
+
+
 class ServeMerge(unittest.TestCase):
     """Serve Packages: a newer bundled repository reaches the local copy
     without a source tree (amix-publish shipped with the installer)."""

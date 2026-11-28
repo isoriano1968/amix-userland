@@ -1,7 +1,7 @@
 # libmikmod 3.1.23 and the mikmod 3.2.9 player for AMIX, in libmikmod/ and mikmod/.
 #   make build              the shared library for the 68060 into build/, with the
-#                           HDMI driver (needs amix-gate beside amix-userland, for
-#                           the board's numbers)
+#                           HDMI driver (needs amix-gate: AMIX_GATE, else beside
+#                           amix-userland; the board's numbers)
 #   make sysroot-install    the library into the sysroot, with libmikmod.pc
 #   make player             mikmod, linked through pkg-config
 # On the AMIX machine with its gcc, without HDMI: make in each directory
@@ -11,7 +11,7 @@ COMPONENT_VERSION = 3.1.23
 
 include ../../../make-rules/shared.mk
 
-GATE = $(abspath ../../../../amix-gate/usr/src/firmware/core1)
+GATE = $(AMIX_GATE)/usr/src/firmware/core1
 BASE = -O2 $(AMIX_CPU_BASELINE) -fcommon -w -Wno-error=implicit-function-declaration -Wno-error=int-conversion \
        -Wno-error=incompatible-pointer-types -D__amix__ -DSVR4 -DHAVE_CONFIG_H -Dunix
 

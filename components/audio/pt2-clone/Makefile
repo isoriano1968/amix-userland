@@ -26,7 +26,7 @@ build: $(SRC)/amix/build.sh
 	mkdir -p $(SRC)/amix/zzhdmi
 	cp $(ZZHDMI)/zzhdmi_board.c $(ZZHDMI)/zzhdmi_board.h $(SRC)/amix/zzhdmi/
 	$(SHMSYS_BUILD)
-	cd $(SRC)/amix && AMIX_GATE=$(abspath ../../../../amix-gate) SHM_LIBS=$(SHM_LIBS) sh build.sh
+	cd $(SRC)/amix && AMIX_GATE=$(AMIX_GATE) SHM_LIBS=$(SHM_LIBS) sh build.sh
 
 # as on the box: the program in /opt/pt2, its launcher pt2 in /opt/amix/bin
 stage:

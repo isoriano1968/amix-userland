@@ -5,9 +5,9 @@ COMPONENT_VERSION = 1
 
 include ../../../make-rules/shared.mk
 
-# amix-gate beside amix-userland (the Build tab and the rebuild clone it there);
+# amix-gate: AMIX_GATE (the Build tab's copy), else beside amix-userland;
 # lib060's archives and mesa-183's GL headers from the sysroot
-GATE = $(abspath ../../../../amix-gate)/usr/src/firmware/core1
+GATE = $(AMIX_GATE)/usr/src/firmware/core1
 L060 = $(AMIX_SYSROOT)/usr/local/lib
 X    = $(AMIX_SYSROOT)/usr/x11r6
 CC   = $(AMIX_TOOLS)/m68k-elf-gcc

@@ -20,6 +20,9 @@ AMIX_CHECK_GAP = 300        # s: a pkg refresh on AMIX checks the source at most
 SETTINGS = os.path.expanduser("~/.config/amix-installer/build.json")
 STATE_TEXT = {"new": "new", "newer": "newer version", "changed": "changed since published",
               "same": "as published"}
+# the badge of a row: what was updated in amix-userland since it was
+# published, and what was never published
+BADGE = {"newer": ("Updated", ()), "changed": ("Updated", ()), "new": ("New", ("new",))}
 
 
 def _load():
@@ -50,6 +53,7 @@ class BuildPage(object):
         self.auto = bool(st.get("auto_build", False))
         self.last_check = 0.0
         self.rows = []              # (stem, state, ...) from build.compare
+        self.changes = {}           # stem -> (date, subject): its newest commit, for updated rows
         self.chosen = set()
         self.show_all = False
         self.busy = None            # "look" or "build" while a thread runs
@@ -134,9 +138,15 @@ class BuildPage(object):
         self.box.append(pg)
 
         local = os.path.isfile(os.path.join(build.LOCAL_REPO, "pkg5.repository"))
+        n_up = sum(1 for r in self.rows if r[4] in ("newer", "changed"))
+        n_new = sum(1 for r in self.rows if r[4] == "new")
+        counts = ""
+        if self.rows and self.busy != "look":
+            counts = ("%d updated since published, %d new. " % (n_up, n_new)) if n_up or n_new else ""
         pg = Adw.PreferencesGroup(title="Components",
-                                  description=(("Compared with your repository (%s)" % build.LOCAL_REPO)
-                                               if local else "Compared with the bundled repository")
+                                  description=counts
+                                  + (("Compared with your repository (%s)" % build.LOCAL_REPO)
+                                     if local else "Compared with the bundled repository")
                                   + ". AMIX packages only: the AMIX Installer itself is a host app, "
                                   "updated with pkg (OpenIndiana) or apt (Debian).")
         if self.busy == "look":
@@ -145,12 +155,21 @@ class BuildPage(object):
             pg.add(Adw.ActionRow(title="Not compared yet",
                                  subtitle="Refresh lists what is new or newer than the repository"))
         else:
-            shown = [r for r in self.rows if self.show_all or r[4] != "same"]
+            shown = build.updated(r for r in self.rows if self.show_all or r[4] != "same")
             if not shown:
                 pg.add(Adw.ActionRow(title="Everything is as published"))
             for stem, rv, sv, rev, state in shown:
-                row = Adw.ActionRow(title=stem, subtitle="%s · source %s (revision %s) · published %s"
-                                    % (STATE_TEXT[state], sv, rev, rv or "never"))
+                sub = "%s · source %s (revision %s) · published %s" % (STATE_TEXT[state], sv, rev, rv or "never")
+                ch = self.changes.get(stem) if state in ("newer", "changed") else None
+                if ch:
+                    sub += "\nlast change %s: %s" % ch
+                row = Adw.ActionRow(title=stem, subtitle=GLib.markup_escape_text(sub))
+                if state in BADGE:
+                    text, cls = BADGE[state]
+                    badge = Gtk.Label(label=text, valign=Gtk.Align.CENTER)
+                    for c in ("amix-badge",) + cls:
+                        badge.add_css_class(c)
+                    row.add_suffix(badge)
                 cb = Gtk.CheckButton(valign=Gtk.Align.CENTER)
                 cb.set_active(stem in self.chosen)
                 cb.set_sensitive(self.busy is None)
@@ -228,11 +247,24 @@ class BuildPage(object):
             try:
                 d = build.source_dir(self.source, self._log, update=True)
                 rows = build.compare(d, self._repo())
+                changes = self._changes(d, rows)
                 err = None
             except (build.BuildError, OSError) as e:
-                d, rows, err = None, [], str(e)
-            GLib.idle_add(self._looked, d, rows, err, reason)
+                d, rows, changes, err = None, [], {}, str(e)
+            GLib.idle_add(self._looked, d, rows, err, reason, changes)
         threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def _changes(d, rows):
+        """stem -> its newest commit, for the rows updated since published."""
+        comps = build.components(d)
+        out = {}
+        for r in rows:
+            if r[4] in ("newer", "changed") and r[0] in comps:
+                ch = build.last_change(d, comps[r[0]]["dir"])
+                if ch:
+                    out[r[0]] = ch
+        return out
 
     def check_from_amix(self, client):
         """Serve Packages saw an Amiga fetch the catalog (pkg refresh)."""
@@ -241,10 +273,11 @@ class BuildPage(object):
             self.look(reason="amix")
         return False
 
-    def _looked(self, d, rows, err, reason="refresh"):
+    def _looked(self, d, rows, err, reason="refresh", changes=None):
         self.busy = None
         self.src_dir = d
         self.rows = rows
+        self.changes = changes or {}
         self.chosen &= {r[0] for r in rows}
         if err:
             self.win.toast(err)
@@ -288,5 +321,6 @@ class BuildPage(object):
             self.chosen.clear()
             if self.src_dir:
                 self.rows = build.compare(self.src_dir, repo)
+                self.changes = self._changes(self.src_dir, self.rows)
         self.refresh()
         return False
