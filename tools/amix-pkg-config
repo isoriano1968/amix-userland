@@ -18,4 +18,17 @@ export PKG_CONFIG_SYSTEM_INCLUDE_PATH PKG_CONFIG_SYSTEM_LIBRARY_PATH
 unset PKG_CONFIG_PATH
 out=`pkg-config "$@"` || exit $?
 [ -n "$out" ] || exit 0
-printf '%s\n' "$out" | sed "s|-L$S\(/[^ ]*\)|-L$S\1 -Wl,-R,\1|g"
+# pkg-config puts the sysroot only before Cflags' and Libs' -I and -L, pkgconf
+# (depending on its version) also into --variable values: a path after -I,
+# -L, -isystem, -include or -imacros that is not yet in the sysroot gets it
+# here, so every implementation prints the same (pth's pth_cflags)
+printf '%s\n' "$out" | awk -v S="$S" '{
+	for (i = 1; i <= NF; i++) {
+		w = $i
+		if (w ~ /^-[IL]\// && index(w, "-" substr(w, 2, 1) S "/") != 1)
+			$i = substr(w, 1, 2) S substr(w, 3)
+		else if (w ~ /^\// && i > 1 && $(i-1) ~ /^-(isystem|include|imacros)$/ && index(w, S "/") != 1)
+			$i = S w
+	}
+	print
+}' | sed "s|-L$S\(/[^ ]*\)|-L$S\1 -Wl,-R,\1|g"
