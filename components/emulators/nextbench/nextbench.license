@@ -1,0 +1,11 @@
+emulators/nextbench -- licences
+
+Previous (trunk r1847, the 4.4 release), its CPU core (src/cpu: WinUAE's
+68k emulation by way of Hatari), softfloat and m68000.c: GNU General Public
+License, version 2 or later (gpl.txt and readme.previous.txt in the archive;
+softfloat carries its own permissive notice in its sources).
+
+Our files (files/core1, files/m68k): GPL-2.0-or-later, as Previous.
+
+CoreMark 1.01 (EEMBC), the 68k payload: Apache License 2.0
+(coremark-1.01/LICENSE.md in the archive).

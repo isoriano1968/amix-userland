@@ -1,0 +1,7 @@
+# name, version and what building and running it needs
+name     emulators/nextbench
+version  0.1
+summary  Previous's 68030/68040 CPU core timed on the Z3660's ARM core 1 (CoreMark payload)
+# a measurement draft: built and run from the build tree through armbench,
+# not staged or installed (no file lines)
+hw       z3660-core1
