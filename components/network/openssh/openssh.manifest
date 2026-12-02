@@ -6,5 +6,6 @@ cpu      68020
 summary  OpenSSH: ssh, scp, sftp and sshd
 require  library/openssl
 require  library/zlib
-# libamixc99.so.1 (gcc 14's specs make objects that call C99 functions NEED it)
-require  library/amixc99 >= 2
+# libamixc99.so.1 (gcc 14's specs make objects that call C99 functions NEED it);
+# 2.1 for amix_net.h's amix_accept (files/amix-net.c)
+require  library/amixc99 >= 2.1

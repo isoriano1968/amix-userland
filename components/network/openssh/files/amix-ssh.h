@@ -7,6 +7,9 @@
 #define SSIZE_MAX 2147483647
 #define S_ISSOCK(m) (((m) & 0170000) == 0140000)
 #define connect amix_connect
+/* libsocket's accept() on an O_NONBLOCK listener (sshd's, the forwarding
+   listeners) can lose the T_OK_ACK and wedge the listener: amix-net.c */
+#define accept amix_ssh_accept
 /* what configure gives *-*-sysv4.2*, which --host=m68k-elf never reaches:
    SVR4's setuid() after seteuid() away from root fails, and so on */
 #define USE_PIPES 1

@@ -20,7 +20,7 @@ build: $(COMPONENT_ARCHIVE)
 	tar xzf $(COMPONENT_ARCHIVE)
 	for p in patches/*.patch; do patch -p1 < $$p || exit 1; done
 	mkdir -p build
-	$(CC_AMIX) -O2 -c files/amix-net.c -o build/amix-net.o
+	$(CC_AMIX) -O2 -I$(R)/usr/local/include -c files/amix-net.c -o build/amix-net.o
 	cd build && CC="$(CC_AMIX)" CFLAGS="-O2 -fno-split-wide-types" CPPFLAGS="-I$(R)/usr/local/include" \
 		LDFLAGS="-L$(R)/usr/local/lib -Wl,-rpath-link,$(R)/usr/local/lib -Wl,-R,/usr/local/lib -Wl,--allow-multiple-definition" \
 		LIBS="$(CURDIR)/build/amix-net.o -lamixc99 -lsocket -lnsl -lgen" \
