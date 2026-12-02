@@ -16,16 +16,32 @@
 # Version 2 is the shared library; version 1 was the archive libamixc99.a,
 # linked into every program.  Programs and libraries built since need 2
 # (CDE 2.2.4a 2.1-26: xhold could not start without it).
+#
+# 2.1 adds amix_net.h: amix_accept(), accept() for O_NONBLOCK listeners on
+# AMIX's libsocket (files/amix_net.h says why); a header, since the library
+# calls only libc.so.1.  "make test" builds test/accepttest-old and -new for
+# the box (test/README).
 COMPONENT_NAME    = amixc99
-COMPONENT_VERSION = 2
+COMPONENT_VERSION = 2.1
 
 include ../../../make-rules/shared.mk
 include ../../../make-rules/shlib.mk
 
 LIBAMIXC99 = $(shell $(AMIX_CC) -print-file-name=libamixc99.so.1)
 
+TEST_CC = $(AMIX_CC) $(AMIX_CPU_BASELINE) -std=gnu99 -U__linux__ -Ulinux -D__amix__ -DSVR4 -O2 -Wall -Ifiles
+
 build:
 	@test -f "$(LIBAMIXC99)" || { echo "no libamixc99.so.1: build developer/gcc-14 first (tools/build-compat.sh)"; exit 1; }
+	# amix_net.h compiles, warning-free, in a program that uses it
+	mkdir -p $(BUILD_DIR)
+	$(TEST_CC) -Werror -DUSE_AMIX_ACCEPT -c test/accepttest.c -o $(BUILD_DIR)/accepttest-new.o
+
+# the box test of amix_accept (test/README): the same server with each accept
+test: build
+	mkdir -p $(BUILD_DIR)/test
+	$(TEST_CC) test/accepttest.c -o $(BUILD_DIR)/test/accepttest-old -lsocket -lnsl
+	$(TEST_CC) -DUSE_AMIX_ACCEPT test/accepttest.c -o $(BUILD_DIR)/test/accepttest-new -lsocket -lnsl
 
 stage:
 	rm -rf $(STAGE_DIR)
@@ -37,6 +53,7 @@ stage:
 	cp ../../developer/gcc-27/include/stdint.h ../../developer/gcc-27/include/stdbool.h \
 		../../developer/gcc-27/include/inttypes.h $(STAGE_DIR)$(PREFIX)/include/
 	cp ../../developer/gcc-14/compat/include/amix_cpu.h $(STAGE_DIR)$(PREFIX)/include/
+	cp files/amix_net.h $(STAGE_DIR)$(PREFIX)/include/
 	$(stage_stubs)
 	chmod -R u+w,go-w,go+rX $(STAGE_DIR)
 	@$(manifest_files)
@@ -46,4 +63,4 @@ stage:
 	tar --format=ustar --numeric-owner --owner=0 --group=0 --mode=go-w -C $(STAGE_DIR) \
 		-cf build/$(COMPONENT_NAME)-amix.tar usr
 
-.PHONY: build stage
+.PHONY: build stage test

@@ -1,0 +1,18 @@
+accepttest: amix_accept() (files/amix_net.h) against libsocket's accept()
+
+"make test" builds build/test/accepttest-old (accept) and accepttest-new
+(amix_accept): the same select()-driven server with an O_NONBLOCK listener,
+as sshd is.  On the AMIX machine, from /tmp:
+
+    ./accepttest-old 2299 600 > old.log &
+    ./accepttest-new 2299 600 > new.log &      (one at a time)
+
+From another machine, while a bulk transfer to the AMIX machine runs (an
+ssh session's "cat > /dev/null" of some 100 MB, or a package install):
+
+    acceptload.py AMIX-HOST 2299 -n 2000 -j 8 -t 10
+
+A wedge shows as acceptload's "timeout" count rising (connected, no "OK")
+and, on the server, eagain > 0, fds growing (leaked acceptor streams) and
+idle growing while connections keep arriving.  accepttest-new must show
+timeout=0, eagain=0, strays=0 and a constant fds.
