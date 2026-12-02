@@ -21,6 +21,10 @@
 #            /usr/amiga and /usr/ucblib (read-only)
 # Output: src/xc/programs/Xserver/Xamix (Xzz9000 before 2026-11-16)
 set -e
+# R6.3's imake Makefiles are not parallel-safe (lib/font's libfont.a needs the
+# subdirectories' DONE files before their makes have run): no -j and no
+# jobserver from a calling make or the environment (MAKEFLAGS=-jN)
+unset MAKEFLAGS MFLAGS
 W=$(cd "$(dirname "$0")" && pwd)
 DISTFILES=${DISTFILES:-$W/distfiles}
 GCC27_TOOLS=${GCC27_TOOLS:-$HOME/opt/amix-cross/bin}
