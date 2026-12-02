@@ -1,0 +1,13 @@
+# name, version and what it installs: the kit amix-kernel-relink links
+name     driver/paula
+version  0.1
+summary  kernel kit: /dev/paula, Paula's registers replayed from CIA-A timer B (68040/68060 kernels)
+file     /usr/lib/amix/kits/040/paula/paula_040.o
+file     /usr/lib/amix/kits/040/paula/paula_pad.o
+file     /usr/lib/amix/kits/040/paula/patch_paula_cdevsw.py
+file     /usr/lib/amix/kits/040/paula/patch_io_init.py
+file     /usr/lib/amix/kits/040/paula/kit_override.py
+file     /usr/lib/amix/kits/040/paula/check_relink_relocs.py
+file     /usr/lib/amix/kits/040/paula/LICENSE.paula
+file     /usr/lib/amix/kits/040/paula/KIT.info
+file     /usr/lib/amix/kits/040/paula/KIT.sha256

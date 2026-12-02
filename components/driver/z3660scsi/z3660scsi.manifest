@@ -1,0 +1,14 @@
+# name, version and what it installs: the kit amix-kernel-relink links
+name     driver/z3660scsi
+version  0.1
+summary  kernel kit: the Z3660's SD card as a controller of AMIX's dd/sd (68040/68060 kernels)
+file     /usr/lib/amix/kits/040/z3660scsi/z3660scsi_040.o
+file     /usr/lib/amix/kits/040/z3660scsi/z3660scsi_kvmap.o
+file     /usr/lib/amix/kits/040/z3660scsi/z3660scsi_card.o
+file     /usr/lib/amix/kits/040/z3660scsi/z3660scsi_pad.o
+file     /usr/lib/amix/kits/040/z3660scsi/patch_z3660scsi_card.py
+file     /usr/lib/amix/kits/040/z3660scsi/patch_io_init.py
+file     /usr/lib/amix/kits/040/z3660scsi/check_relink_relocs.py
+file     /usr/lib/amix/kits/040/z3660scsi/LICENSE.z3660scsi
+file     /usr/lib/amix/kits/040/z3660scsi/KIT.info
+file     /usr/lib/amix/kits/040/z3660scsi/KIT.sha256

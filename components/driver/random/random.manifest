@@ -1,0 +1,12 @@
+# name, version and what it installs: the kit amix-kernel-relink links
+name     driver/random
+version  0.1
+summary  kernel kit: /dev/random and /dev/urandom (68040/68060 kernels)
+file     /usr/lib/amix/kits/040/random/random_040.o
+file     /usr/lib/amix/kits/040/random/random_pad.o
+file     /usr/lib/amix/kits/040/random/patch_random_cdevsw.py
+file     /usr/lib/amix/kits/040/random/patch_io_init.py
+file     /usr/lib/amix/kits/040/random/check_relink_relocs.py
+file     /usr/lib/amix/kits/040/random/LICENSE.random
+file     /usr/lib/amix/kits/040/random/KIT.info
+file     /usr/lib/amix/kits/040/random/KIT.sha256

@@ -1,0 +1,15 @@
+# name, version and what it installs: the kit amix-kernel-relink links
+name     driver/z3660eth-int6
+version  0.1
+summary  kernel kit: the Z3660 Ethernet /dev/zen0 with INT6 receive (68040/68060 kernels)
+file     /usr/lib/amix/kits/040/z3660eth-int6/z3660eth_040.o
+file     /usr/lib/amix/kits/040/z3660eth-int6/z3660eth_kvmap.o
+file     /usr/lib/amix/kits/040/z3660eth-int6/z3660eth_pad.o
+file     /usr/lib/amix/kits/040/z3660eth-int6/patch_z3660eth_cdevsw.py
+file     /usr/lib/amix/kits/040/z3660eth-int6/patch_z3660eth_int6.py
+file     /usr/lib/amix/kits/040/z3660eth-int6/z3660_intr.py
+file     /usr/lib/amix/kits/040/z3660eth-int6/patch_io_init.py
+file     /usr/lib/amix/kits/040/z3660eth-int6/check_relink_relocs.py
+file     /usr/lib/amix/kits/040/z3660eth-int6/LICENSE.z3660net
+file     /usr/lib/amix/kits/040/z3660eth-int6/KIT.info
+file     /usr/lib/amix/kits/040/z3660eth-int6/KIT.sha256
