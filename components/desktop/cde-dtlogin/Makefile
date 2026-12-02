@@ -3,16 +3,21 @@
 # files (files/), and desktop/cde's Xconfig for /etc/dt/config.
 #   make stage   build/stage
 COMPONENT_NAME    = cde-dtlogin
-COMPONENT_VERSION = 1.0.6
+COMPONENT_VERSION = 1.0.7
 
 include ../../../make-rules/shared.mk
 
-CDE_XCONFIG = ../cde/build/stage/usr/dt/config/Xconfig
-CDE_XRES    = ../cde/build/stage/usr/dt/config/C/Xresources
+# desktop/cde's Xconfig and Xresources as its package delivers them: in the
+# build sysroot, where the AMIX Installer's Build path unpacks the required
+# packages; else from desktop/cde's own stage beside this component (a tree
+# where desktop/cde was built but not installed into the sysroot)
+CDE_CONFIG  = $(firstword $(wildcard $(AMIX_SYSROOT)/usr/dt/config/Xconfig ../cde/build/stage/usr/dt/config/Xconfig))
+CDE_XCONFIG = $(if $(CDE_CONFIG),$(CDE_CONFIG),../cde/build/stage/usr/dt/config/Xconfig)
+CDE_XRES    = $(dir $(CDE_XCONFIG))C/Xresources
 LOGO_SRC    = ../../../doc/assets/amix-logo.png
 
 build:
-	@test -f $(CDE_XCONFIG) || { echo "no $(CDE_XCONFIG): make -C ../cde stage"; exit 1; }
+	@test -f $(CDE_XCONFIG) || { echo "no desktop/cde Xconfig (in $(AMIX_SYSROOT) or ../cde/build/stage): install desktop/cde or make -C ../cde stage"; exit 1; }
 	sh -n files/startcde && sh -n files/Xamix-dt && sh -n files/dtlogin.rc && sh -n files/dtconfig
 	mkdir -p $(BUILD_DIR)
 	# dtdetach: dtlogin in a session of its own (the start script); the
