@@ -11,4 +11,6 @@ PATH=/usr/dt/bin:/usr/x11r6/bin:$PATH; export PATH
 X=/usr/x11r6/bin/xinit		# x11/x11r6.3's (no longer stock AMIX's /usr/X/bin)
 [ -x $X ] || { echo "startcde: no /usr/x11r6/bin/xinit: pkg install x11/x11r6.3" >&2; exit 1; }
 [ -x /usr/dt/bin/Xamix-dt ] || { echo "startcde: no /usr/dt/bin/Xamix-dt" >&2; exit 1; }
-exec $X $XINITRC -- /usr/dt/bin/Xamix-dt :0 "$@"
+# -nomove16 as in /etc/dt/config/Xservers (the 528 MB Z3660 kernel's move16
+# fault loop); "startcde -move16" overrides it
+exec $X $XINITRC -- /usr/dt/bin/Xamix-dt :0 -nomove16 "$@"

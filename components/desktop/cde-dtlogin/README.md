@@ -22,6 +22,6 @@ The CDE desktop (desktop/cde) on the machine's graphics card, in two ways:
 | `/usr/dt/bin/Xamix-dt` | the X server as dtlogin and startcde start it: memory limits, fonts, the card's mode |
 | `/usr/dt/bin/dtconfig` | dtlogin on and off at boot, as on Solaris |
 | `/etc/init.d/dtlogin` | the boot script; not linked into `rc2.d` until `dtconfig -e` |
-| `/etc/dt/config/Xconfig`, `Xservers` | dtlogin's configuration: desktop/cde's Xconfig, one local server `:0` through `Xamix-dt` |
+| `/etc/dt/config/Xconfig`, `Xservers` | dtlogin's configuration: desktop/cde's Xconfig, one local server `:0` through `Xamix-dt`, with `-nomove16` (the 528 MB Z3660 kernel hangs on move16 to user pages) |
 
 X server log: `/var/dt/Xamix.log`; session log: `$HOME/.dt/startlog`.

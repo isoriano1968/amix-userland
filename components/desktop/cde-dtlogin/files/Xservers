@@ -1,3 +1,6 @@
 # /etc/dt/config/Xservers -- AMIX: the X server Xamix through its wrapper
 # (limits, library path, mode, font path).  See /usr/dt/bin/Xamix-dt.
-   :0	Local local_uid@console root /usr/dt/bin/Xamix-dt :0
+# -nomove16: on the 528 MB Z3660 kernel a move16 on user pages hangs in a
+# fault loop, and the server's PutImage then freezes the display; movem.l
+# blocks instead.  Until the kernel's fault path is fixed.
+   :0	Local local_uid@console root /usr/dt/bin/Xamix-dt :0 -nomove16
