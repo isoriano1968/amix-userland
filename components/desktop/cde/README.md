@@ -149,7 +149,8 @@ The patches in `patches/cde/` are one commit each. They cover these areas:
   `fnmatch.h`, `iconv.h`, prototypes for TLI, sockets and RPC).
 - **`fork()` instead of `vfork()`.** AMIX's `vfork` shares memory, and CDE's
   children change the environment before they exec.
-- **dtlogin:** reads `/etc/shadow`.
+- **dtlogin:** reads `/etc/shadow`, and runs the login screen's `Xresources`
+  through cpp (xrdb) so `# if WIDTH < 1024` picks the fonts for the screen.
 - **dtterm:** STREAMS ptys.
 - **SVR4.0 differences**, for gcc 14, in ToolTalk, DtSvc, DtHelp and DtSearch.
 

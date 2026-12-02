@@ -1,0 +1,84 @@
+From 132cf66282f08e62e4a9e523ca3c27afee711a43 Mon Sep 17 00:00:00 2001
+From: isoriano1968 <81116077+isoriano1968@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 00:25:15 +0100
+Subject: [PATCH] dtlogin: run the login screen's Xresources through cpp
+
+Xresources is written for cpp: "# if WIDTH < 1024" chooses the small or
+the large -dt-interface fonts, "# ifdef COLOR" the colours.
+LoadXloginResources() read it with XrmGetFileDatabase(), which ignores
+the conditionals, so the last branch won (the large fonts on every
+screen), and the database it then wrote out had nothing left for
+"xrdb -load" to choose.
+
+Let xrdb preprocess the file with the display's defines (xrdb -n -load
+prints what it would load), read that into XresourceDB, add the alternate
+desktop resources as before and load the result with -nocpp.  If xrdb
+fails, the file is read as before.
+---
+ programs/dtlogin/session.c | 36 +++++++++++++++++++++++++++++++-----
+ 1 file changed, 31 insertions(+), 5 deletions(-)
+
+diff --git a/programs/dtlogin/session.c b/programs/dtlogin/session.c
+index f6ccfa30..8100e594 100644
+--- a/programs/dtlogin/session.c
++++ b/programs/dtlogin/session.c
+@@ -655,6 +655,7 @@ LoadXloginResources( struct display *d )
+     char        *resources = NULL;
+     char	*p;
+     char	tmpname[32];
++    char	cppname[32];
+ 
+     if (d->resources && d->resources[0]) { 
+         resources = _ExpandLang(d->resources, d->language);
+@@ -679,10 +680,34 @@ LoadXloginResources( struct display *d )
+ 		auth_key = "XAUTHORITY=";
+ 	}
+ 
+-	Debug("LoadXloginResources - loading resource db from %s\n", resources);
+-	if((XresourceDB = XrmGetFileDatabase(resources)) == NULL)
+-          Debug("LoadXloginResources - Loading resource db from %s failed\n",
+-		resources);
++	/*
++	 * The resource file is written for cpp: "# if WIDTH < 1024" and the
++	 * like choose the fonts for the screen.  XrmGetFileDatabase() takes
++	 * every branch and the last definition wins, so let xrdb run it
++	 * through cpp with the defines of this display (WIDTH, HEIGHT,
++	 * X_RESOLUTION, COLOR ...) and read what it would load.
++	 */
++        strcpy(cppname,"/var/dt/dtlogin_XXXXXX");
++        (void) mktemp(cppname);
++
++	sprintf (cmd, "%s%s %s -display %s -n -load %s > %s",
++			auth_key, authority, d->xrdb, d->name, resources, cppname);
++	Debug("LoadXloginResources - preprocessing %s: %s\n", resources, cmd);
++
++	XresourceDB = NULL;
++	if (system (cmd) == 0)
++	    XresourceDB = XrmGetFileDatabase(cppname);
++	else
++	    Debug ("LoadXloginResources - '%s' failed\n", cmd);
++	if (debugLevel <= 10)
++	    (void) unlink (cppname);
++
++	if (XresourceDB == NULL) {
++	    Debug("LoadXloginResources - reading %s without cpp\n", resources);
++	    if((XresourceDB = XrmGetFileDatabase(resources)) == NULL)
++              Debug("LoadXloginResources - Loading resource db from %s failed\n",
++		    resources);
++	}
+ 
+ 	LoadAltDtsResources(d); 
+ 
+@@ -691,7 +716,8 @@ LoadXloginResources( struct display *d )
+ 
+         XrmPutFileDatabase(XresourceDB, tmpname);
+ 
+-	sprintf (cmd, "%s%s %s -display %s -load %s",
++	/* preprocessed above: no second cpp pass */
++	sprintf (cmd, "%s%s %s -display %s -nocpp -load %s",
+ 			auth_key, authority, d->xrdb, d->name, tmpname);
+ 	Debug ("Loading resource file: %s\n", cmd);
+ 
+-- 
+2.47.3
+
