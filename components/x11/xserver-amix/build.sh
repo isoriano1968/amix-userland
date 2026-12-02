@@ -105,27 +105,31 @@ patch -p1 --no-backup-if-mismatch < "$W/local-rtg-cirrus.patch" > "$W/log/patch-
 # card takes -device too.  rtgCoreFuncsRec grows .device: RTG_CORE_VERSION 2
 patch -p1 --no-backup-if-mismatch < "$W/local-rtg-z3660.patch" > "$W/log/patch-local-rtg-z3660.log"
 
-# 2. the mirror sysroot: the toolchain's plus /usr/amiga, libscreen.so, libdbm.a
-# (the AMIX sysroot has them: developer/amix/sysroot; else from an HDF)
-D=$SYSROOT
-if [ ! -f "$D/usr/amiga/lib/libscreen.so" ]; then
+# 2. the sysroot: the toolchain's, with /usr/amiga, /usr/ucblib and their
+# libscreen.so, libdbm.a and amiga/ headers where the server links them.  The
+# AMIX sysroot (developer/amix/sysroot) has them all and is used as it is; an
+# older toolchain sysroot without /usr/amiga gets a mirror with them from an HDF
+M=$SYSROOT
+if [ ! -f "$M/usr/amiga/lib/libscreen.so" ] || [ ! -f "$M/usr/lib/libscreen.so" ] || \
+   [ ! -f "$M/usr/ccs/lib/libdbm.a" ] || [ ! -d "$M/usr/include/amiga" ]; then
 	D=$W/disk
 	[ -f "$D/usr/amiga/lib/libscreen.so" ] || for d in /usr/amiga/include /usr/amiga/lib /usr/ucblib; do
 		python3 -I "$W/ufsget.py" "$HDF" 128 $d "$D$d"
 	done
+	# sysroot-mirror is a link into private/ (AMIX material): rebuild its
+	# target, not the link
+	M=$W/sysroot-mirror
+	[ -L "$M" ] && M=$(readlink -f "$M")
+	rm -rf "$M"; cp -rs "$SYSROOT" "$M"
+	rm -rf "$M/usr/lib/libscreen.so" "$M/usr/ccs/lib/libdbm.a" "$M/usr/include/amiga" \
+		"$M/usr/amiga" "$M/usr/ucblib"
+	cp "$D/usr/amiga/lib/libscreen.so" "$M/usr/lib/libscreen.so"
+	cp "$D/usr/ucblib/libdbm.a" "$M/usr/ccs/lib/libdbm.a"
+	cp -r "$D/usr/amiga/include/amiga" "$M/usr/include/amiga"
+	mkdir -p "$M/usr/amiga" "$M/usr/ucblib"
+	cp -r "$D/usr/amiga/include" "$D/usr/amiga/lib" "$M/usr/amiga/"
+	cp "$D/usr/ucblib/"*.a "$M/usr/ucblib/"
 fi
-# sysroot-mirror is a link into private/ (AMIX material): rebuild its target,
-# not the link
-M=$W/sysroot-mirror
-[ -L "$M" ] && M=$(readlink -f "$M")
-rm -rf "$M"; cp -rs "$SYSROOT" "$M"
-rm "$M/usr/lib/libscreen.so" "$M/usr/ccs/lib/libdbm.a" "$M/usr/include/amiga"
-cp "$D/usr/amiga/lib/libscreen.so" "$M/usr/lib/libscreen.so"
-cp "$D/usr/ucblib/libdbm.a" "$M/usr/ccs/lib/libdbm.a"
-cp -r "$D/usr/amiga/include/amiga" "$M/usr/include/amiga"
-mkdir -p "$M/usr/amiga" "$M/usr/ucblib"
-cp -r "$D/usr/amiga/include" "$D/usr/amiga/lib" "$M/usr/amiga/"
-cp "$D/usr/ucblib/"*.a "$M/usr/ucblib/"
 
 # 3. the stub archive: libc.a members whose plain names libc.so.1 does not export.
 # The list is stub-members.txt (one member per line); stub/ is build output only.
