@@ -204,6 +204,12 @@ extern int dry_run;
 extern unsigned long min_free_mb;
 int journal_recover(const struct image *im);
 int cmd_install(struct image *im, int argc, char **argv, int update);
+/* pkg adopt: what is on disk at an action's path */
+enum { ADOPT_NONE, ADOPT_SAME, ADOPT_KEPT, ADOPT_DIFFER, ADOPT_MISSING, ADOPT_BLOCKED };
+#define ADOPT_CLASS	0x0f
+#define ADOPT_ATTRS	0x10	/* mode, owner or group differ */
+int adopt_check(const struct image *im, const struct action *a, int *attrs, char *why, size_t wl);
+int cmd_adopt(struct image *im, int argc, char **argv, int replace, int fix);
 int cmd_uninstall(struct image *im, int argc, char **argv);
 int cmd_autoremove(struct image *im);
 int cmd_history(const struct image *im);

@@ -11,6 +11,11 @@
  *      removal; then they run, and the journal goes.
  * Interrupted in 3: the next run removes the .pkgtmp files (roll back).
  * Interrupted in 4: the next run does the rest of the journal (roll forward).
+ *
+ * pkg adopt is an install that takes the files already on disk: a path whose
+ * type and content (SHA-512/256) are the manifest's is recorded as the
+ * package's and not written; missing ones are installed, differing ones
+ * listed (and installed over with --replace-differing), nothing removed.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -101,11 +106,12 @@ lock(const struct image *im)
 
 /* --- the journal ------------------------------------------------------------- */
 
-enum opkind { OP_RENAME, OP_REMOVE, OP_SAVE, OP_RMDIR };
+enum opkind { OP_RENAME, OP_REMOVE, OP_SAVE, OP_RMDIR, OP_ATTRS };
 
 struct op {
 	enum opkind kind;
-	char *a, *b;		/* image-relative paths; b for RENAME only */
+	char *a, *b;		/* image-relative paths; b for RENAME only; for
+				 * ATTRS "mode owner group" ("-": not set) */
 };
 
 struct txn {
@@ -188,7 +194,7 @@ journal_write(const struct image *im, const struct txn *t, int commit)
 	char *j = image_path(im, "journal");
 	size_t i;
 	int r;
-	static const char *const kn[] = { "rename", "remove", "save", "rmdir" };
+	static const char *const kn[] = { "rename", "remove", "save", "rmdir", "attrs" };
 
 	buf_str(&b, commit ? "state\tcommit\n" : "state\tprepare\n");
 	for (i = 0; i < t->ntmp; i++) {
@@ -216,6 +222,9 @@ journal_write(const struct image *im, const struct txn *t, int commit)
 	free(j);
 	return r;
 }
+
+static void attrs_apply(const struct image *im, const char *full, const char *mode,
+    const char *owner, const char *group);
 
 /* one journal operation; each may run twice (roll forward after a crash) */
 static int
@@ -245,6 +254,22 @@ do_op(const struct image *im, const struct op *o)
 	case OP_RMDIR:
 		rmdir(a);		/* only if empty: what others put there stays */
 		break;
+	case OP_ATTRS: {	/* "0755 root bin": mode, owner, group; "-" not set */
+		char *v = xstrdup(o->b ? o->b : ""), *f[3], *s = v;
+		int k;
+
+		for (k = 0; k < 3; k++) {
+			f[k] = s;
+			if (s && (s = strchr(s, ' ')))
+				*s++ = 0;
+			if (f[k] && !strcmp(f[k], "-"))
+				f[k] = NULL;
+		}
+		if (lstat(a, &st) == 0 && !S_ISLNK(st.st_mode))
+			attrs_apply(im, a, f[0], f[1], f[2]);
+		free(v);
+		break;
+	}
 	}
 	if (r < 0)
 		warnx("%s: %s", o->a, strerror(errno));
@@ -304,6 +329,8 @@ journal_recover(const struct image *im)
 			txn_op(&t, OP_SAVE, f1, NULL);
 		else if (!strcmp(line, "rmdir"))
 			txn_op(&t, OP_RMDIR, f1, NULL);
+		else if (!strcmp(line, "attrs") && f2)
+			txn_op(&t, OP_ATTRS, f1, f2);
 	}
 	buf_free(&b);
 	if (commit) {
@@ -455,6 +482,8 @@ struct change {
 	struct manifest m;		/* new manifest */
 	char *sig;			/* its catalog SHA-1: fetched again at commit, as
 					 * the raw text is not kept (memory) */
+	unsigned char *adopt;		/* pkg adopt, a fresh package: per action of m,
+					 * what is on disk (ADOPT_*), else NULL */
 };
 
 struct plan {
@@ -630,6 +659,7 @@ plan_cut(struct plan *p, size_t n)	/* drop the changes from n on */
 		free(c->version);
 		manifest_free(&c->m);
 		free(c->sig);
+		free(c->adopt);
 	}
 }
 
@@ -643,6 +673,7 @@ plan_free(struct plan *p)
 		free(p->c[i].version);
 		manifest_free(&p->c[i].m);
 		free(p->c[i].sig);
+		free(p->c[i].adopt);
 	}
 	free(p->c);
 }
@@ -675,11 +706,9 @@ id_of(const struct image *im, const char *file, const char *name)
 }
 
 static void
-set_attrs(const struct image *im, const char *full, const struct action *a)
+attrs_apply(const struct image *im, const char *full, const char *mode, const char *o,
+    const char *g)
 {
-	const char *mode = action_get(a, "mode"), *o = action_get(a, "owner");
-	const char *g = action_get(a, "group");
-
 	if (geteuid() == 0 && (o || g)) {	/* only root can give files away */
 		long uid = o ? id_of(im, "etc/passwd", o) : -1;
 		long gid = g ? id_of(im, "etc/group", g) : -1;
@@ -689,6 +718,12 @@ set_attrs(const struct image *im, const char *full, const struct action *a)
 	}
 	if (mode)
 		chmod(full, (mode_t)strtoul(mode, NULL, 8));
+}
+
+static void
+set_attrs(const struct image *im, const char *full, const struct action *a)
+{
+	attrs_apply(im, full, action_get(a, "mode"), action_get(a, "owner"), action_get(a, "group"));
 }
 
 static int
@@ -841,6 +876,304 @@ wanted(const struct image *im, const struct action *a)
 	return im->devel || !f || strcmp(f, "true");
 }
 
+/* --- adopting what is on disk ------------------------------------------------ */
+
+static int adopting, adopt_replace, adopt_fix;
+
+/* mode, owner and group of st against the action's: 0 the same, 1 not (why) */
+static int
+attrs_differ(const struct image *im, const struct action *a, const struct stat *st,
+    char *why, size_t wl)
+{
+	const char *mode = action_get(a, "mode"), *o = action_get(a, "owner");
+	const char *g = action_get(a, "group");
+	size_t n = 0;
+
+	*why = 0;
+	if (mode && (unsigned long)(st->st_mode & 07777) != strtoul(mode, NULL, 8)) {
+		snprintf(why + n, wl - n, "mode %04lo, should be %s",
+		    (unsigned long)(st->st_mode & 07777), mode);
+		n = strlen(why);
+	}
+	if (o && id_of(im, "etc/passwd", o) != (long)st->st_uid) {
+		snprintf(why + n, wl - n, "%sowner %ld, should be %s", n ? "; " : "",
+		    (long)st->st_uid, o);
+		n = strlen(why);
+	}
+	if (g && id_of(im, "etc/group", g) != (long)st->st_gid) {
+		snprintf(why + n, wl - n, "%sgroup %ld, should be %s", n ? "; " : "",
+		    (long)st->st_gid, g);
+		n = strlen(why);
+	}
+	return n > 0;
+}
+
+static const char *
+kind_of(const struct stat *st)
+{
+	if (S_ISDIR(st->st_mode))
+		return "a directory";
+	if (S_ISLNK(st->st_mode))
+		return "a symbolic link";
+	if (S_ISREG(st->st_mode))
+		return "a file";
+	return "a special file";
+}
+
+/*
+ * What is at the path of action a (file, dir, link, hardlink): ADOPT_SAME
+ * (type and content are the manifest's), ADOPT_KEPT (a configuration file,
+ * preserve=, changed here: it stays as it is), ADOPT_DIFFER (why says how;
+ * installing over it is possible), ADOPT_MISSING, ADOPT_BLOCKED (a directory
+ * where something else belongs, or the other way round, or unreadable:
+ * nothing replaces it), ADOPT_NONE (no path).  *attrs: for SAME and KEPT
+ * files and directories, mode, owner or group differ (why says how).
+ */
+int
+adopt_check(const struct image *im, const struct action *a, int *attrs, char *why, size_t wl)
+{
+	const char *p = action_get(a, "path"), *target = action_get(a, "target");
+	char *full;
+	struct stat st;
+	int r = ADOPT_NONE;
+
+	*attrs = 0;
+	*why = 0;
+	if (!p)
+		return ADOPT_NONE;
+	full = root_path(im->root, p);
+	if (lstat(full, &st) < 0) {
+		free(full);
+		return ADOPT_MISSING;
+	}
+	if (!strcmp(a->type, "dir")) {
+		if (link_to_dir(full, &st))
+			r = ADOPT_SAME;		/* moved to another disk, e.g. /usr/local */
+		else if (!S_ISDIR(st.st_mode)) {
+			snprintf(why, wl, "%s, should be a directory", kind_of(&st));
+			r = ADOPT_BLOCKED;
+		} else {
+			r = ADOPT_SAME;
+			*attrs = attrs_differ(im, a, &st, why, wl);
+		}
+	} else if (!strcmp(a->type, "file")) {
+		const char *want = content_hash(a, "file"), *sz = action_get(a, "pkg.size");
+		char h[65];
+
+		if (S_ISDIR(st.st_mode)) {
+			snprintf(why, wl, "a directory, should be a file");
+			r = ADOPT_BLOCKED;
+		} else if (!S_ISREG(st.st_mode)) {
+			snprintf(why, wl, "%s, should be a file", kind_of(&st));
+			r = ADOPT_DIFFER;
+		} else if (sz && (unsigned long long)st.st_size != parse_ull(sz)) {
+			snprintf(why, wl, "size %lu, should be %s", (unsigned long)st.st_size, sz);
+			r = ADOPT_DIFFER;
+		} else if (!want && !a->payload) {
+			snprintf(why, wl, "the manifest has no hash for it");
+			r = ADOPT_DIFFER;
+		} else if (hash_file(full, want ? HASH_SHA512_256 : HASH_SHA1, h) < 0) {
+			snprintf(why, wl, "unreadable: %s", strerror(errno));
+			r = ADOPT_BLOCKED;
+		} else if (strcmp(h, want ? want : a->payload)) {
+			snprintf(why, wl, "content differs");
+			r = ADOPT_DIFFER;
+		} else
+			r = ADOPT_SAME;
+		if (r == ADOPT_DIFFER && S_ISREG(st.st_mode) && action_get(a, "preserve")) {
+			*why = 0;
+			r = ADOPT_KEPT;
+		}
+		if (r == ADOPT_SAME || r == ADOPT_KEPT)
+			*attrs = attrs_differ(im, a, &st, why, wl);
+	} else if (!strcmp(a->type, "link")) {
+		char cur[4096];
+		ssize_t n;
+
+		if (S_ISDIR(st.st_mode)) {
+			snprintf(why, wl, "a directory, should be a symbolic link");
+			r = ADOPT_BLOCKED;
+		} else if (!S_ISLNK(st.st_mode)) {
+			snprintf(why, wl, "%s, should be a symbolic link to %s", kind_of(&st),
+			    target ? target : "?");
+			r = ADOPT_DIFFER;
+		} else if ((n = readlink(full, cur, sizeof(cur) - 1)) < 0 ||
+		    (cur[n] = 0, !target || strcmp(cur, target))) {
+			snprintf(why, wl, "points to %s, should be %s", n < 0 ? "?" : cur,
+			    target ? target : "?");
+			r = ADOPT_DIFFER;
+		} else
+			r = ADOPT_SAME;
+	} else if (!strcmp(a->type, "hardlink")) {
+		struct stat ts;
+		char *tf;
+
+		if (S_ISDIR(st.st_mode)) {
+			snprintf(why, wl, "a directory, should be a hard link");
+			r = ADOPT_BLOCKED;
+		} else if (!target) {
+			snprintf(why, wl, "the manifest names no target");
+			r = ADOPT_DIFFER;
+		} else {
+			if (*target == '/')
+				tf = root_path(im->root, target);
+			else {
+				char *d = xstrdup(full), *sl = strrchr(d, '/');
+
+				if (sl)
+					*sl = 0;
+				tf = xasprintf("%s/%s", d, target);
+				free(d);
+			}
+			if (stat(tf, &ts) == 0 && ts.st_ino == st.st_ino && ts.st_dev == st.st_dev)
+				r = ADOPT_SAME;
+			else {
+				snprintf(why, wl, "not a hard link to %s", target);
+				r = ADOPT_DIFFER;
+			}
+			free(tf);
+		}
+	}
+	free(full);
+	return r;
+}
+
+/* a hard link's target as an image-relative path (NULL: not one of a plain form) */
+static char *
+hardlink_target(const char *path, const char *target)
+{
+	const char *sl;
+
+	if (!target || strstr(target, ".."))
+		return NULL;
+	if (*target == '/')
+		return xstrdup(target + 1);
+	sl = strrchr(path, '/');
+	return sl ? xasprintf("%.*s/%s", (int)(sl - path), path, target) : xstrdup(target);
+}
+
+static const char *const adopt_word[] = {
+	"", "adopt", "kept", "differ", "missing", "blocked"
+};
+
+/*
+ * pkg adopt: look at every path of the fresh packages of the plan, say what
+ * is there, note it in c->adopt for prepare (which writes only what is
+ * missing, and what differs with --replace-differing).  0 go on; 1 a path
+ * nothing may replace; 3 files differ and --replace-differing was not given.
+ * The adopted paths are listed with -n or -v, the others always.
+ */
+static int
+adopt_scan(const struct image *im, struct plan *p, unsigned long *nwrite,
+    unsigned long long *bytes)
+{
+	size_t i, k;
+	unsigned long ndiffer = 0, nblocked = 0;
+
+	for (i = 0; i < p->n; i++) {
+		struct change *c = &p->c[i];
+		unsigned long n[ADOPT_BLOCKED + 1], nattrs = 0;
+
+		if (!c->version || c->old)
+			continue;		/* updated along (it owns a path): as install does */
+		char **whys;
+
+		memset(n, 0, sizeof(n));
+		c->adopt = xmalloc(c->m.n + 1);
+		memset(c->adopt, 0, c->m.n + 1);
+		whys = xmalloc((c->m.n + 1) * sizeof(*whys));
+		memset(whys, 0, (c->m.n + 1) * sizeof(*whys));
+		for (k = 0; k < c->m.n; k++) {	/* each file read once: hashing is slow */
+			const struct action *a = &c->m.act[k];
+			char why[300];
+			int attrs, cls;
+
+			if (!action_get(a, "path") || !wanted(im, a))
+				continue;
+			cls = adopt_check(im, a, &attrs, why, sizeof(why));
+			c->adopt[k] = (unsigned char)(cls | (attrs ? ADOPT_ATTRS : 0));
+			if (*why)
+				whys[k] = xstrdup(why);
+		}
+		/* a hard link to a file that is installed over follows it */
+		for (k = 0; adopt_replace && k < c->m.n; k++) {
+			const struct action *a = &c->m.act[k], *ta;
+			char *tp;
+
+			if (strcmp(a->type, "hardlink") || (c->adopt[k] & ADOPT_CLASS) != ADOPT_SAME)
+				continue;
+			tp = hardlink_target(action_get(a, "path"), action_get(a, "target"));
+			ta = tp ? find_path(&c->m, tp) : NULL;
+			if (ta && (c->adopt[ta - c->m.act] & ADOPT_CLASS) == ADOPT_DIFFER) {
+				c->adopt[k] = ADOPT_DIFFER;
+				free(whys[k]);
+				whys[k] = xasprintf("its target /%s is installed over", tp);
+			}
+			free(tp);
+		}
+		for (k = 0; k < c->m.n; k++) {
+			const struct action *a = &c->m.act[k];
+			const char *path = action_get(a, "path"), *sz = action_get(a, "pkg.size");
+			int cls = c->adopt[k] & ADOPT_CLASS, show;
+			const char *why = whys[k] ? whys[k] : "";
+
+			if (cls == ADOPT_NONE)
+				continue;
+			n[cls]++;
+			show = cls != ADOPT_SAME || dry_run || verbose;
+			if (show && (cls == ADOPT_DIFFER || cls == ADOPT_BLOCKED))
+				printf("%-8s /%s  (%s)\n", adopt_word[cls], path, why);
+			else if (show && cls == ADOPT_KEPT)
+				printf("%-8s /%s  (configuration, changed here: stays as it is)\n",
+				    adopt_word[cls], path);
+			else if (show)
+				printf("%-8s /%s\n", adopt_word[cls], path);
+			if (c->adopt[k] & ADOPT_ATTRS) {
+				printf("%-8s /%s  %s%s\n", "attrs", path, why,
+				    adopt_fix ? " (set)" : "");
+				nattrs++;
+			}
+			if (!strcmp(a->type, "file") && (cls == ADOPT_MISSING ||
+			    (cls == ADOPT_DIFFER && adopt_replace))) {
+				(*nwrite)++;
+				if (sz)
+					*bytes += parse_ull(sz);
+			}
+		}
+		for (k = 0; k < c->m.n; k++)
+			free(whys[k]);
+		free(whys);
+		printf("%s: %lu adopt, %lu differ, %lu missing, %lu kept, %lu attrs, %lu blocked\n",
+		    c->stem, n[ADOPT_SAME], n[ADOPT_DIFFER], n[ADOPT_MISSING], n[ADOPT_KEPT],
+		    nattrs, n[ADOPT_BLOCKED]);
+		ndiffer += n[ADOPT_DIFFER];
+		nblocked += n[ADOPT_BLOCKED];
+	}
+	fflush(stdout);			/* the list before the verdict */
+	if (nblocked) {
+		warnx("%lu path%s cannot be adopted or replaced", nblocked, nblocked == 1 ? "" : "s");
+		return 1;
+	}
+	if (ndiffer && !adopt_replace) {
+		warnx("%lu path%s differ%s (pkg adopt --replace-differing installs the package's)",
+		    ndiffer, ndiffer == 1 ? "" : "s", ndiffer == 1 ? "s" : "");
+		return 3;
+	}
+	return 0;
+}
+
+/* --fix-attrs: the manifest's mode, owner and group, set at the commit */
+static void
+queue_attrs(struct txn *t, const char *path, const struct action *a)
+{
+	const char *m = action_get(a, "mode"), *o = action_get(a, "owner");
+	const char *g = action_get(a, "group");
+	char *v = xasprintf("%s %s %s", m ? m : "-", o ? o : "-", g ? g : "-");
+
+	txn_op(t, OP_ATTRS, path, v);
+	free(v);
+}
+
 /* prepare one package: .pkgtmp files, directories; queue renames/removals */
 static int
 prepare(const struct image *im, struct change *c, struct txn *t,
@@ -872,7 +1205,8 @@ prepare(const struct image *im, struct change *c, struct txn *t,
 		} else if (!S_ISDIR(st.st_mode) && !link_to_dir(full, &st)) {
 			warnx("%s: should be a directory", p);
 			bad = 1;
-		}
+		} else if (c->adopt && (c->adopt[i] & ADOPT_ATTRS) && adopt_fix)
+			queue_attrs(t, p, a);
 		free(full);
 	}
 	if (bad)
@@ -886,6 +1220,13 @@ prepare(const struct image *im, struct change *c, struct txn *t,
 
 		if (!p || !wanted(im, a) || !strcmp(a->type, "dir"))
 			continue;
+		if (c->adopt && ((c->adopt[i] & ADOPT_CLASS) == ADOPT_SAME ||
+		    (c->adopt[i] & ADOPT_CLASS) == ADOPT_KEPT)) {
+			/* adopted as it is: at most its attributes */
+			if ((c->adopt[i] & ADOPT_ATTRS) && adopt_fix)
+				queue_attrs(t, p, a);
+			continue;
+		}
 		full = root_path(im->root, p);
 		tmp = xasprintf("%s" TMP, p);
 		exists = lstat(full, &st) == 0;
@@ -1110,6 +1451,8 @@ conflicts(const struct image *im, const struct plan *p, const struct owners *w)
 			}
 			if (c->old && find_path(&c->old->m, path))
 				continue;	/* its own older version */
+			if (adopting && !c->old)
+				continue;	/* what is there: adopt_scan */
 			full = root_path(im->root, path);
 			if (lstat(full, &st) == 0 && !S_ISDIR(st.st_mode) &&
 			    !action_get(a, "preserve")) {
@@ -1306,7 +1649,7 @@ paths_write(const struct image *im)
 static void
 order_ops(struct txn *t)
 {
-	static const int rank[] = { 1, 0, 0, 2 };	/* RENAME REMOVE SAVE RMDIR */
+	static const int rank[] = { 1, 0, 0, 2, 2 };	/* RENAME REMOVE SAVE RMDIR ATTRS */
 	struct op *o = xmalloc(t->nop * sizeof(*o) + 1);
 	size_t i, n = 0;
 	int r;
@@ -1371,6 +1714,7 @@ run(struct image *im, const char *cmd, struct plan *p, const struct installed *i
 	struct owners w;
 	struct txn t;
 	unsigned long long bytes = 0;
+	unsigned long nwrite = 0;
 	size_t i;
 	int r = 1;
 
@@ -1385,11 +1729,17 @@ run(struct image *im, const char *cmd, struct plan *p, const struct installed *i
 		char *v = p->c[i].version ? version_short(p->c[i].version) : NULL;
 		char *ov = p->c[i].old ? version_short(p->c[i].old->version) : NULL;
 
-		printf("%-10s %s%s%s%s%s\n", !p->c[i].version ? "remove" : ov ? "update" : "install",
+		printf("%-10s %s%s%s%s%s\n", !p->c[i].version ? "remove" : ov ? "update" :
+		    adopting ? "adopt" : "install",
 		    p->c[i].stem, ov ? " " : "", ov ? ov : "", v ? (ov ? " -> " : " ") : "", v ? v : "");
 		free(v);
 		free(ov);
 	}
+	if (adopting && (r = adopt_scan(im, p, &nwrite, &bytes)) != 0) {
+		warnx("nothing was changed");
+		goto out;
+	}
+	r = 1;
 	if (!removing) {		/* an upper bound: every file of the new versions */
 		struct fsuse *u = NULL;
 		size_t k, nu = 0;
@@ -1398,7 +1748,10 @@ run(struct image *im, const char *cmd, struct plan *p, const struct installed *i
 			for (k = 0; k < p->c[i].m.n; k++) {
 				const struct action *a = &p->c[i].m.act[k];
 				const char *sz = action_get(a, "pkg.size"), *path = action_get(a, "path");
+				int cls = p->c[i].adopt ? p->c[i].adopt[k] & ADOPT_CLASS : ADOPT_NONE;
 
+				if (cls == ADOPT_SAME || cls == ADOPT_KEPT)
+					continue;	/* adopted: not written */
 				if (!strcmp(a->type, "file") && sz && path && wanted(im, a))
 					fs_add(&u, &nu, im, path, parse_ull(sz));
 			}
@@ -1499,7 +1852,7 @@ run(struct image *im, const char *cmd, struct plan *p, const struct installed *i
 	}
 	if (dry_run) {
 		printf("%lu files, %lu kB to write (dry run: nothing changed)\n",
-		    (unsigned long)t.ntmp, (unsigned long)(bytes >> 10));
+		    adopting ? nwrite : (unsigned long)t.ntmp, (unsigned long)(bytes >> 10));
 		r = 0;
 		goto out;
 	}
@@ -1756,6 +2109,15 @@ cmd_install(struct image *im, int argc, char **argv, int update)
 			fmri_free(&f);
 			goto out;
 		}
+		if (adopting && inst_find(in, nin, cp->stem)) {
+			char *v = version_short(inst_find(in, nin, cp->stem)->version);
+
+			printf("installed  %s %s: nothing to adopt (pkg verify, pkg update)\n",
+			    cp->stem, v ? v : "");
+			free(v);
+			fmri_free(&f);
+			continue;
+		}
 		if (plan_add(im, &cat, in, nin, &p, cp->stem, NULL, f.version, update) < 0) {
 			fmri_free(&f);
 			goto out;
@@ -1769,7 +2131,7 @@ cmd_install(struct image *im, int argc, char **argv, int update)
 		r = 0;
 		goto out;
 	}
-	if (p.n > 1 && plan_find(&p, SELF_STEM) && inst_find(in, nin, SELF_STEM) &&
+	if (!adopting && p.n > 1 && plan_find(&p, SELF_STEM) && inst_find(in, nin, SELF_STEM) &&
 	    self_argv && !getenv("PKG_SELF_UPDATED")) {
 		struct plan s = { 0 };
 
@@ -1795,7 +2157,7 @@ cmd_install(struct image *im, int argc, char **argv, int update)
 		    self_argv[0], strerror(errno));
 		goto out;
 	}
-	r = run(im, update ? "update" : "install", &p, in, nin, 0);
+	r = run(im, adopting ? "adopt" : update ? "update" : "install", &p, in, nin, 0);
 	if (r == 0 && !update && argc > 0) {
 		char **names = xmalloc(argc * sizeof(*names));
 		int k, nn = 0;
@@ -1804,7 +2166,8 @@ cmd_install(struct image *im, int argc, char **argv, int update)
 			struct fmri f;
 			const struct catpkg *cp;
 
-			if (fmri_parse(argv[k], &f) == 0 && (cp = cat_match(&cat, f.stem)))
+			if (fmri_parse(argv[k], &f) == 0 && (cp = cat_match(&cat, f.stem)) &&
+			    (!adopting || plan_find(&p, cp->stem)))
 				names[nn++] = cp->stem;
 			fmri_free(&f);
 		}
@@ -1816,6 +2179,26 @@ out:
 	plan_free(&p);
 	installed_free(in, nin);
 	catalog_free(&cat);
+	return r;
+}
+
+/*
+ * pkg adopt [-n] [--replace-differing] [--fix-attrs] name[@version]...:
+ * install what is not installed yet, taking the paths that are on disk
+ * already with the package's type and content (adopt_scan).  The packages
+ * are then installed as by pkg install (var/pkg/installed, paths, requested,
+ * history), so pkg verify and pkg update work on them.
+ */
+int
+cmd_adopt(struct image *im, int argc, char **argv, int replace, int fix)
+{
+	int r;
+
+	adopting = 1;
+	adopt_replace = replace;
+	adopt_fix = fix;
+	r = cmd_install(im, argc, argv, 0);
+	adopting = adopt_replace = adopt_fix = 0;
 	return r;
 }
 

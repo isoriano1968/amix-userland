@@ -380,6 +380,124 @@ if [ -n "$H" ] && [ -d "$H/var/pkg" ]; then
 	expect "pattern: uninstall -n" 0 "demo/app"      "$PKG" -R "$H" --min-free 0 uninstall -n 'demo/a?p'
 fi
 
+# adopt (0.5.7): files a tar (amix-install) put there, taken by type and hash
+layout() {	# layout ROOT STEM N: the paths of STEM's N-th version (0: the oldest), nothing recorded
+	python3 -I - "$here/repo" "$@" <<'EOF'
+import gzip, os, sys, shlex
+repo, root, stem, n = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+d = os.path.join(repo, "publisher/amix/pkg", stem.replace("/", "%2F"))
+for line in open(os.path.join(d, sorted(os.listdir(d))[n])).read().splitlines():
+    w = shlex.split(line)
+    a = dict(x.split("=", 1) for x in w[1:] if "=" in x)
+    p = os.path.join(root, a.get("path", ""))
+    if w[0] == "dir":
+        os.makedirs(p, exist_ok=True); os.chmod(p, int(a["mode"], 8))
+    elif w[0] == "file":
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "wb").write(gzip.open(os.path.join(repo, "publisher/amix/file", w[1][:2], w[1])).read())
+        os.chmod(p, int(a["mode"], 8))
+    elif w[0] == "link":
+        os.symlink(a["target"], p)
+EOF
+}
+snap() {	# snap ROOT: every path below usr and etc with inode, mtime, mode, size
+	python3 -I - "$1" <<'EOF'
+import os, sys
+for top in ("usr", "etc"):
+    for d, ds, fs in os.walk(os.path.join(sys.argv[1], top)):
+        for n in sorted(ds + fs):
+            s = os.lstat(os.path.join(d, n))
+            print(os.path.join(d, n), s.st_ino, s.st_mtime_ns, oct(s.st_mode), s.st_size)
+EOF
+}
+adoptroot() {	# adoptroot DIR: an image with hello 1.1 and world on disk, unrecorded
+	newroot "$1" >/dev/null && layout "$1" demo/hello 1 && layout "$1" library/world 0
+}
+A="$T/adopt"; adoptroot "$A"; snap "$A" > "$T/adopt.before"
+AP() { "$PKG" -R "$A" --min-free 0 "$@"; }
+expect "adopt: no names"          2 "usage"         AP adopt
+expect "adopt -n: all identical"  0 "demo/hello: 7 adopt, 0 differ, 0 missing, 0 kept, 0 attrs, 0 blocked" AP adopt -n hello
+expect "adopt -n: lists the files" 0 "^adopt    /usr/local/bin/hello$" AP adopt -n hello
+expect "adopt -n: the link"       0 "^adopt    /usr/local/bin/hi$" AP adopt -n hello
+expect "adopt -n: its requirement" 0 "library/world: 4 adopt, 0 differ" AP adopt -n hello
+expect "adopt -n: nothing to write" 0 "^0 files, 0 kB to write (dry run: nothing changed)" AP adopt -n hello
+expect "adopt -n: nothing recorded" 1 ""            test -d "$A/var/pkg/installed"
+expect "adopt"                    0 "^adopt      demo/hello 1.1,2.1-2" AP adopt hello
+expect "adopt: both installed"    0 "library/world" AP list
+expect "adopt: verify"            0 ""              AP verify
+snap "$A" > "$T/adopt.after"
+expect "adopt: nothing on disk touched" 0 ""        cmp "$T/adopt.before" "$T/adopt.after"
+expect "adopt: paths"             0 "usr/local/bin/hi	demo/hello" cat "$A/var/pkg/paths"
+expect "adopt: history"           0 "adopt	ok	demo/hello@1.1,2.1-2 library/world@1.0,2.1-1" AP history
+expect "adopt: requested"         0 "^demo/hello$"  cat "$A/var/pkg/requested"
+expect "adopt: requirement not requested" 0 ""      sh -c "! grep -q world '$A/var/pkg/requested'"
+expect "adopt: no .pkgtmp, no journal" 0 ""         sh -c "! find '$A' -name '*.pkgtmp*' | grep -q . && test ! -f '$A/var/pkg/journal'"
+expect "adopt again: installed"   0 "installed  demo/hello 1.1,2.1-2: nothing to adopt" AP adopt hello
+expect "adopt: uninstall works"   0 "remove     demo/hello" AP uninstall hello
+
+U="$T/adoptupd"; newroot "$U" >/dev/null; layout "$U" demo/hello 0; layout "$U" library/world 0
+expect "adopt @1.0"               0 "adopt      demo/hello 1.0,2.1-1" "$PKG" -R "$U" --min-free 0 adopt hello@1.0
+expect "adopt @1.0: verify"       0 ""              "$PKG" -R "$U" verify
+expect "adopted, then update"     0 "update     demo/hello 1.0,2.1-1 -> 1.1,2.1-2" "$PKG" -R "$U" --min-free 0 update
+expect "update: hello 2"          0 "hello 2"       sh "$U/usr/local/bin/hello"
+expect "update: verify"           0 ""              "$PKG" -R "$U" verify
+
+D="$T/adoptdiff"; adoptroot "$D"; chmod u+w "$D/usr/local/lib/libworld.so.1"
+printf 'xxxxxxxxx' > "$D/usr/local/lib/libworld.so.1"	# its size, other bytes
+expect "adopt: one differs"       3 "^differ   /usr/local/lib/libworld.so.1  (content differs)" "$PKG" -R "$D" --min-free 0 adopt hello
+expect "differ: the counts"       0 "library/world: 3 adopt, 1 differ, 0 missing" sh -c "'$PKG' -R '$D' --min-free 0 adopt -n hello; true"
+expect "differ: nothing recorded" 1 ""              test -d "$D/var/pkg/installed"
+expect "differ: file untouched"   0 "xxxxxxxxx"     cat "$D/usr/local/lib/libworld.so.1"
+expect "differ -n --replace-differing" 0 "^1 files, 0 kB to write" "$PKG" -R "$D" --min-free 0 adopt -n --replace-differing hello
+expect "differ: --replace-differing" 0 "^differ   /usr/local/lib/libworld.so.1" "$PKG" -R "$D" --min-free 0 adopt --replace-differing hello
+expect "differ: replaced"         0 ""              sh -c "! grep -q xxxxxxxxx '$D/usr/local/lib/libworld.so.1'"
+expect "differ: verify"           0 ""              "$PKG" -R "$D" verify
+expect "differ: no copy left"     0 ""              sh -c "! find '$D' -name '*.pkgtmp*' -o -name '*.pkgsave' | grep -q ."
+
+N="$T/adoptmiss"; adoptroot "$N"; rm -f "$N/usr/local/bin/hello"
+expect "adopt: one missing"       0 "^missing  /usr/local/bin/hello$" "$PKG" -R "$N" --min-free 0 adopt hello
+expect "missing: installed"       0 "hello 2"       sh "$N/usr/local/bin/hello"
+expect "missing: verify"          0 ""              "$PKG" -R "$N" verify
+
+L="$T/adoptlink"; adoptroot "$L"; rm "$L/usr/local/bin/hi"; ln -s other "$L/usr/local/bin/hi"
+expect "adopt: a link elsewhere"  3 "^differ   /usr/local/bin/hi  (points to other, should be hello)" "$PKG" -R "$L" --min-free 0 adopt hello
+expect "link: untouched"          0 "other"         readlink "$L/usr/local/bin/hi"
+expect "link: --replace-differing" 0 ""             "$PKG" -R "$L" --min-free 0 adopt --replace-differing hello
+expect "link: points to hello"    0 "^hello$"       readlink "$L/usr/local/bin/hi"
+expect "link: verify"             0 ""              "$PKG" -R "$L" verify
+
+O="$T/adoptmode"; adoptroot "$O"; chmod 0700 "$O/usr/local/bin"; echo "greeting=mine" > "$O/etc/hello.conf"
+expect "adopt: dir mode reported" 0 "^attrs    /usr/local/bin  mode 0700, should be 0755$" "$PKG" -R "$O" --min-free 0 adopt hello
+expect "mode: kept as it is"      0 "^drwx------"   ls -ld "$O/usr/local/bin"
+expect "mode: verify sees it"     1 "mode 0700, should be 0755" "$PKG" -R "$O" verify
+expect "changed config kept"      0 "greeting=mine" cat "$O/etc/hello.conf"
+expect "changed config: no .new"  1 ""              test -e "$O/etc/hello.conf.new"
+F="$T/adoptfix"; adoptroot "$F"; chmod 0700 "$F/usr/local/bin"; echo "greeting=mine" > "$F/etc/hello.conf"
+expect "adopt -n: config kept"    0 "^kept     /etc/hello.conf  (configuration, changed here" "$PKG" -R "$F" --min-free 0 adopt -n hello
+expect "adopt --fix-attrs"        0 "mode 0700, should be 0755 (set)" "$PKG" -R "$F" --min-free 0 adopt --fix-attrs hello
+expect "fix-attrs: mode set"      0 "^drwxr-xr-x"   ls -ld "$F/usr/local/bin"
+expect "fix-attrs: verify"        0 ""              "$PKG" -R "$F" verify
+
+B="$T/adoptblock"; adoptroot "$B"; rm -f "$B/usr/local/bin/hello"; mkdir "$B/usr/local/bin/hello"
+expect "adopt: a directory for a file" 1 "^blocked  /usr/local/bin/hello  (a directory, should be a file)" "$PKG" -R "$B" --min-free 0 adopt --replace-differing hello
+expect "blocked: nothing recorded" 1 ""             test -d "$B/var/pkg/installed"
+V="$T/adoptsvr4"; adoptroot "$V"; mkdir -p "$V/var/sadm/install"
+printf '/usr/local d none 0755 bin bin core\n/usr/local/bin/hello f none 0555 bin bin core\n' > "$V/var/sadm/install/contents"
+expect "adopt: an SVR4 package's file" 1 "belongs to an AMIX (SVR4) package" "$PKG" -R "$V" --min-free 0 adopt hello
+
+X="$T/adoptcrash"; adoptroot "$X"; rm -f "$X/usr/local/bin/hello"
+chmod u+w "$X/usr/local/lib/libworld.so.1"; printf 'xxxxxxxxx' > "$X/usr/local/lib/libworld.so.1"
+expect "adopt: crash while preparing" 99 "test crash at prepared" env PKG_TEST_CRASH=prepared "$PKG" -R "$X" --min-free 0 adopt --replace-differing hello
+expect "crash: .pkgtmp left, nothing recorded" 0 "" sh -c "find '$X' -name '*.pkgtmp' | grep -q . && test ! -f '$X/var/pkg/installed/demo%2Fhello'"
+expect "crash: the differing file untouched" 0 "xxxxxxxxx" cat "$X/usr/local/lib/libworld.so.1"
+expect "next adopt undoes it"     0 "undoing an interrupted change" "$PKG" -R "$X" --min-free 0 adopt --replace-differing hello
+expect "undone, then adopted"     0 ""              sh -c "! find '$X' -name '*.pkgtmp*' | grep -q . && '$PKG' -R '$X' verify"
+Y="$T/adoptcrash2"; adoptroot "$Y"; rm -f "$Y/usr/local/bin/hello"
+chmod u+w "$Y/usr/local/lib/libworld.so.1"; printf 'xxxxxxxxx' > "$Y/usr/local/lib/libworld.so.1"
+expect "adopt: crash while committing" 99 "test crash at committing" env PKG_TEST_CRASH=committing "$PKG" -R "$Y" --min-free 0 adopt --replace-differing hello
+expect "next adopt finishes it"   0 "finishing an interrupted change" "$PKG" -R "$Y" --min-free 0 adopt hello
+expect "finished: adopted, verifies" 0 "demo/hello" sh -c "'$PKG' -R '$Y' verify && '$PKG' -R '$Y' list hello"
+
 # amix-hw: the boards, PKG_HW for the test (no board on the host)
 if [ -n "$HW" ]; then
 	expect "amix-hw: none on the host" 0 ""         sh -c "env -u PKG_HW '$HW' | grep -q . && exit 1 || exit 0"

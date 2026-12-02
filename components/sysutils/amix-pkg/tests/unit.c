@@ -1,7 +1,8 @@
 /* unit.c -- tests of the parts without the command line: hashes (FIPS test
- * vectors), JSON, actions, versions. */
+ * vectors), JSON, actions, versions, what adopt finds on disk. */
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "pkg.h"
 
@@ -124,6 +125,89 @@ versions(void)
 	}
 }
 
+/* adopt_check against a scratch directory: each kind of thing found */
+static int
+check_one(struct image *im, const char *line, int *attrs, char *why)
+{
+	struct action a;
+	int r;
+
+	if (action_parse(line, &a) < 0)
+		return -1;
+	r = adopt_check(im, &a, attrs, why, 300);
+	action_free(&a);
+	return r;
+}
+
+static void
+adopt(void)
+{
+	char dir[] = "/tmp/amix-pkg-unit.XXXXXX", h[65], why[300], *f, *line;
+	struct image im;
+	int attrs;
+	FILE *fp;
+
+	if (!mkdtemp(dir)) {
+		CHECK(!"mkdtemp");
+		return;
+	}
+	memset(&im, 0, sizeof(im));
+	im.root = dir;
+	f = xasprintf("%s/f", dir);
+	fp = fopen(f, "w");
+	fputs("hello\n", fp);
+	fclose(fp);
+	chmod(f, 0644);
+	sha512_256_hex("hello\n", 6, h);
+	line = xasprintf("file 0 path=f mode=0644 pkg.size=6 pkg.content-hash=file:sha512t_256:%s", h);
+	CHECK(check_one(&im, line, &attrs, why) == ADOPT_SAME && !attrs);
+	chmod(f, 0600);
+	CHECK(check_one(&im, line, &attrs, why) == ADOPT_SAME && attrs &&
+	    !strcmp(why, "mode 0600, should be 0644"));
+	fp = fopen(f, "w");
+	fputs("hellO\n", fp);
+	fclose(fp);
+	CHECK(check_one(&im, line, &attrs, why) == ADOPT_DIFFER && !strcmp(why, "content differs"));
+	free(line);
+	line = xasprintf("file 0 path=f pkg.size=6 preserve=renamenew "
+	    "pkg.content-hash=file:sha512t_256:%s", h);
+	CHECK(check_one(&im, line, &attrs, why) == ADOPT_KEPT);
+	free(line);
+	CHECK(check_one(&im, "file 0 path=f pkg.size=9", &attrs, why) == ADOPT_DIFFER &&
+	    !strcmp(why, "size 6, should be 9"));
+	CHECK(check_one(&im, "file 0 path=nosuch pkg.size=9", &attrs, why) == ADOPT_MISSING);
+	CHECK(check_one(&im, "dir path=f mode=0755", &attrs, why) == ADOPT_BLOCKED &&
+	    !strcmp(why, "a file, should be a directory"));
+	CHECK(check_one(&im, "dir path=. mode=0700", &attrs, why) == ADOPT_SAME && !attrs);
+	CHECK(check_one(&im, "file 0 path=. pkg.size=9", &attrs, why) == ADOPT_BLOCKED);
+	free(f);
+	f = xasprintf("%s/l", dir);
+	CHECK(symlink("f", f) == 0);
+	CHECK(check_one(&im, "link path=l target=f", &attrs, why) == ADOPT_SAME);
+	CHECK(check_one(&im, "link path=l target=g", &attrs, why) == ADOPT_DIFFER &&
+	    !strcmp(why, "points to f, should be g"));
+	CHECK(check_one(&im, "file 0 path=l pkg.size=1", &attrs, why) == ADOPT_DIFFER &&
+	    !strcmp(why, "a symbolic link, should be a file"));
+	CHECK(check_one(&im, "link path=f target=x", &attrs, why) == ADOPT_DIFFER);
+	unlink(f);
+	free(f);
+	f = xasprintf("%s/h", dir);
+	{
+		char *src = xasprintf("%s/f", dir);
+
+		CHECK(link(src, f) == 0);
+		free(src);
+	}
+	CHECK(check_one(&im, "hardlink path=h target=f", &attrs, why) == ADOPT_SAME);
+	CHECK(check_one(&im, "hardlink path=h target=nosuch", &attrs, why) == ADOPT_DIFFER);
+	unlink(f);
+	free(f);
+	f = xasprintf("%s/f", dir);
+	unlink(f);
+	free(f);
+	rmdir(dir);
+}
+
 int
 main(void)
 {
@@ -131,6 +215,7 @@ main(void)
 	json();
 	actions();
 	versions();
+	adopt();
 	if (fails)
 		fprintf(stderr, "%d failed\n", fails);
 	else

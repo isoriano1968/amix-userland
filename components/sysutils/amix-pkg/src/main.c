@@ -13,7 +13,7 @@
 
 #include "pkg.h"
 
-#define VERSION_STRING	"0.5.6"
+#define VERSION_STRING	"0.5.7"
 
 static struct image im;
 
@@ -38,6 +38,10 @@ usage(void)
 	    "  update [-n] [name...]           to the newest versions (all installed: no names)\n"
 	    "  uninstall [-n] name...          remove; changed files stay as .pkgsave\n"
 	    "  autoremove [-n]                 remove what nothing requires and was not asked for\n"
+	    "  adopt [-n] [--replace-differing] [--fix-attrs] name[@version]...\n"
+	    "                                  install, taking the files on disk that are the\n"
+	    "                                  package's (type, SHA-512/256) as they are; exit 3:\n"
+	    "                                  some differ (--replace-differing installs over them)\n"
 	    "  history                         what was changed, and when\n"
 	    "  http get URL [FILE] | put URL   plain HTTP (the installer's bootstrap)\n"
 	    "  version\n"
@@ -786,6 +790,40 @@ verify_pkg(const struct installed *in, int quiet)
 	return bad;
 }
 
+/* adopt [-n] [--replace-differing] [--fix-attrs] name...: the long options
+ * first, the rest as install takes it */
+static int
+cmd_adopt_args(int argc, char **argv)
+{
+	char **av = xmalloc((argc + 1) * sizeof(*av));
+	int i, ac = 0, replace = 0, fix = 0, c, r;
+	char *arg;
+
+	for (i = 0; i < argc; i++) {
+		if (i > 0 && !strcmp(argv[i], "--replace-differing"))
+			replace = 1;
+		else if (i > 0 && !strcmp(argv[i], "--fix-attrs"))
+			fix = 1;
+		else
+			av[ac++] = argv[i];
+	}
+	av[ac] = NULL;
+	while ((c = subopt(ac, av, "n", &arg)) != -1)
+		dry_run = 1;
+#ifndef __amix__
+	if (!strcmp(im.root, "/")) {
+		warnx("pkg changes only AMIX itself; on another system use -R root");
+		free(av);
+		return 1;
+	}
+#endif
+	if (optidx >= ac)
+		usage();
+	r = cmd_adopt(&im, ac - optidx, av + optidx, replace, fix);
+	free(av);
+	return r;
+}
+
 /* install, update, uninstall: options, then the names */
 static int
 cmd_change(int argc, char **argv, int what)
@@ -945,6 +983,8 @@ main(int argc, char **argv)
 		return cmd_change(argc, argv, 2);
 	if (!strcmp(argv[0], "autoremove"))
 		return cmd_change(argc, argv, 3);
+	if (!strcmp(argv[0], "adopt"))
+		return cmd_adopt_args(argc, argv);
 	if (!strcmp(argv[0], "history"))
 		return cmd_history(&im);
 	if (!strcmp(argv[0], "version")) {

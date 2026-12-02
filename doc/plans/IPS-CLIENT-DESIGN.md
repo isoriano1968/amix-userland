@@ -74,7 +74,8 @@ conflict check reads; it is rebuilt from `installed/*` by `pkg rebuild-index`.
    checked: size and SHA-512/256), every new directory made; each is
    appended to the journal and synced *before* it is made.
 2. The journal is rewritten (atomically) as `state commit` with every
-   rename, removal, `.pkgsave` and `rmdir`; that is the commit point.
+   rename, removal, `.pkgsave`, `rmdir` and `attrs` (mode, owner, group:
+   `pkg adopt --fix-attrs`); that is the commit point.
 3. The operations run in order; the journal is removed; `paths` and
    `history` are written.
 
@@ -92,6 +93,16 @@ Before anything is written, every path of the change is checked against:
 AMIX and SVR4/apkg packages; for directories the attributes only), and the
 disk (a file nobody owns). A conflict stops the change and names the path
 and its owner.
+
+**Adopt** (0.5.7): `pkg adopt` is an install in which the disk check is
+replaced by a look at each path: what has the manifest's type and content
+(size and SHA-512/256; link target; hard link inode) is recorded as the
+package's and not written, a changed configuration file is kept, what is
+missing is installed, and what differs stops the change (exit 3) unless
+`--replace-differing` installs over it in the same transaction. The other
+owners (IPS, SVR4) are checked as for install. Nothing is removed. This
+takes over the files `amix-install` put on a machine (README, A3000
+alignment).
 
 **Free space**: before anything is written, the sizes of all files of the
 new versions must fit with `--min-free` MB (default 200) left on the root.
