@@ -40,33 +40,28 @@ it).
     sh build.sh          (or: make build)
     make stage           the package's files in build/stage (Xamix stripped)
 
-The tree is a copy of the R6.3 port tree (`XC_SRC`), the RTG fork's patches,
-then `local-*.patch` in the order build.sh gives.  The RTG fork's X material
-is in the component, unchanged from amix-z3660rtg 1.0 (`91667de`, the same
-archive as x11/x11r6.3's `RTG_COMMIT`): its `x11/patches` in
-`patches/amix-z3660rtg/`, `x11/cross/host.def` in `files/`,
-`x11/cross/imakecpp.sh` as `imakecpp.sh`; `patches/amix-z3660rtg.sha256`
-holds their sums, build.sh checks them.  No outside checkout is read.
+The tree is x11/x11r6.3's: its `install.sh` unpacks the pristine xc-1/2/3
+archives and applies `0001-amix-port.patch`, then build.sh applies
+`local-*.patch` in the order it gives.  The port patch already holds the RTG
+fork's X patches (amix-z3660rtg 1.0, `91667de`, the same archive as
+x11/x11r6.3's `RTG_COMMIT`) and the first local changes (CopyWindow box
+order, PaintWindow tiles, pattern fills, bell, PutImage by move16,
+ZZ9K-SOFT3D, the per-GC traces under `ZZ9000_DEBUG`); they were applied here
+on top of an older hand-made port tree until 2026-12-02 and are in git
+history.  The local patches on top: xtrans-unix-fifo, randr (with RandR's DIX
+and headers pristine from xorg-server 1.0.2 and randrproto 1.1.2, fetched by
+the Makefile, SOURCES.sha256), randr-rates, rtg-cardops (rebased onto the
+port patch, whose amixIo.c and zz9000draw.c had `-move16` off by default;
+the core's rtgcpu.c chooses move16 by CPU instead), rtg-cirrus, rtg-z3660.
+The fork's `x11/cross/host.def` is in `files/` (its sum in
+`patches/amix-z3660rtg.sha256`, checked by build.sh) and
+`x11/cross/imakecpp.sh` is `imakecpp.sh`.  No outside checkout is read.
 
-The server target is `Xamix` in `programs/Xserver/Imakefile` (x11r6.3's
-`0001-amix-port.patch`); build.sh renames it in a tree made before the
-rename.  Output: `src/xc/programs/Xserver/Xamix`.  Version 1's only
-difference to the last Xzz9000 build was the name (same sha256,
-876470510f35...; the imported patches give it too).
-
-### From the pristine sources (open)
-
-Without the old port tree, build.sh makes one with x11/x11r6.3's
-`install.sh` (the xc-1/2/3 archives and `0001-amix-port.patch`). That patch
-already holds 11 of the patches applied here (zz9000hw-modes, p5-1, p5-4,
-p5-7, rt07c, rt10, copywindow-order, paintwindow-tile, pattern-fill, bell,
-soft3d-swap); p5-5 and xtrans-unix-fifo apply; p5-2, p5-3, p5-6, rt04, rt07,
-rt07b, rt08, putimage-move16, randr-rates, rtg-cardops, rtg-cirrus and
-rtg-z3660 conflict, because the port patch has a different state of
-`hw/amix`. They are to be rebased onto it, then the old tree is no longer
-needed. RandR's two archives are fetched by the Makefile; /usr/amiga and
-/usr/ucblib come from the AMIX sysroot (developer/amix/sysroot), the HDF only
-for a sysroot without them.
+MIT-SHM: the port patch's amix.cf takes `HasShm` from `AmixHasShm` (NO for
+the stock kernel); the generated host.def turns it on (`#undef`/`#define
+HasShm YES`) for the port kernel.  /usr/amiga and /usr/ucblib come from the
+AMIX sysroot (developer/amix/sysroot), the HDF only for a sysroot without
+them.  Output: `src/xc/programs/Xserver/Xamix`.
 
 ## On the machine
 

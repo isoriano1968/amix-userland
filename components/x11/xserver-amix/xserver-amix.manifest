@@ -1,6 +1,6 @@
 # name, version and what building and running it needs
 name     x11/xserver-amix
-version  2
+version  2.1
 # the 68020..68060 baseline (-mcpu=68020 -mtune=68060), tools/amix-cpu-scan clean
 cpu      68020
 # PutImage by move16 only where uname names a 68040/060 (rtgcpu.c; never run to probe)

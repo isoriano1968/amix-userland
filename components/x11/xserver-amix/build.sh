@@ -1,20 +1,20 @@
 #!/bin/sh
 # build.sh -- cross-build the X11R6.3 X server Xamix (hw/amix: one server, the
 # graphics cards are drivers in it: z3660, zz9000, cirrus) for the A3000 + Z3660
-# RTG (amix-z3660rtg docs/X-CROSS.md), from the local copy of isoriano's
-# X11R6.3 tree.  Every step logs to log/.
-# The RTG fork's X material is part of this component, unchanged from
-# amix-z3660rtg 1.0 (91667dec985e, the archive of x11/x11r6.3's RTG_COMMIT,
-# sha256 3b41d6bd...): its x11/patches in patches/amix-z3660rtg/, its
-# x11/cross/host.def in files/, its x11/cross/imakecpp.sh as ./imakecpp.sh;
-# patches/amix-z3660rtg.sha256 holds their sums.  No outside checkout is read.
-#   sh build.sh            full build from a fresh copy of the tree
+# RTG (amix-z3660rtg docs/X-CROSS.md).  Every step logs to log/.
+# The tree is x11/x11r6.3's: the pristine xc-1/2/3 archives and its
+# 0001-amix-port.patch (install.sh).  That port patch already holds the RTG
+# fork's x11/patches (amix-z3660rtg 1.0, 91667dec985e) and the first local
+# changes (copywindow order, paintwindow tile, pattern fill, bell, PutImage by
+# move16, ZZ9K-SOFT3D, the per-GC traces under ZZ9000_DEBUG); this component
+# adds the local-*.patch below.  The fork's x11/cross/host.def is files/host.def
+# (patches/amix-z3660rtg.sha256 holds its sum), its x11/cross/imakecpp.sh is
+# ./imakecpp.sh.
+#   sh build.sh            full build from a fresh tree
 # Inputs:
-#   XC_SRC   an X11R6.3 port tree to copy (never edited); default: a fresh
-#            one from x11/x11r6.3's install.sh (the pristine xc-1/2/3 archives
-#            and its port patch, in DISTFILES)
-#   DISTFILES  xorg-server-1.0.2 and randrproto-1.1.2 tarballs (default ./distfiles,
-#            checked against SOURCES.sha256; the Makefile fetches them)
+#   DISTFILES  xc-1/2/3 (x11/x11r6.3's SOURCES.sha256), xorg-server-1.0.2 and
+#            randrproto-1.1.2 (SOURCES.sha256) tarballs, default ./distfiles;
+#            the Makefile fetches RandR's, install.sh the X11R6.3 archives
 #   GCC27_TOOLS  gcc 2.7.2.3 for AMIX (developer/amix/gcc-27), default
 #            ~/opt/amix-cross/bin; its sysroot is the AMIX sysroot
 #   HDF      only for a sysroot without /usr/amiga: an AMIX disk image for
@@ -22,71 +22,20 @@
 # Output: src/xc/programs/Xserver/Xamix (Xzz9000 before 2026-11-16)
 set -e
 W=$(cd "$(dirname "$0")" && pwd)
-# until the local patches are rebased onto x11/x11r6.3's port patch (it already
-# holds 11 of them and parts of 12 others: README.md), the default tree is the
-# port tree they were made on, where it is (usr-amix/usr/x11r6/xc)
-[ -z "$XC_SRC" ] && [ -d "$W/../../../../usr/x11r6/xc" ] && XC_SRC=$(cd "$W/../../../../usr/x11r6/xc" && pwd)
 DISTFILES=${DISTFILES:-$W/distfiles}
 GCC27_TOOLS=${GCC27_TOOLS:-$HOME/opt/amix-cross/bin}
 SYSROOT=$(readlink -f "$GCC27_TOOLS/../m68k-cbm-sysv4/sysroot")
 mkdir -p "$W/log"
 (cd "$W" && sha256sum -c patches/amix-z3660rtg.sha256) > "$W/log/rtg-sha256.log"
 
-# 1. the tree: a copy, CRLF in the AMIX DDX converted, the fork's patches in order
+# 1. the tree: pristine X11R6.3 + the AMIX port patch (x11/x11r6.3's
+# install.sh, which does not stop on a failing hunk: no .rej may be left),
+# then the local patches in order
 rm -rf "$W/src/xc"; mkdir -p "$W/src"
-if [ -n "$XC_SRC" ]; then
-	cp -a "$XC_SRC" "$W/src/"
-else
-	X11R63_DISTFILES=$DISTFILES sh "$W/../x11r6.3/install.sh" "$W/src" > "$W/log/00-install.log" 2>&1
-fi
+X11R63_DISTFILES=$DISTFILES sh "$W/../x11r6.3/install.sh" "$W/src" > "$W/log/00-install.log" 2>&1
 cd "$W/src/xc"
-# the server target is Xamix (x11r6.3's port patch since 2026-11-16); a tree
-# made from the port patch before then names it Xzz9000.  The local patches
-# below expect Xamix in programs/Xserver/Imakefile.
-sed -i 's/Xzz9000/Xamix/g' programs/Xserver/Imakefile
+if [ -n "$(find . -name '*.rej')" ]; then echo "install.sh left rejects" >&2; exit 1; fi
 grep -q '^ServerTarget(Xamix,' programs/Xserver/Imakefile
-if grep -q Xzz9000 programs/Xserver/Imakefile; then echo "Imakefile: Xzz9000 left" >&2; exit 1; fi
-grep -rlI "$(printf '\r')" programs/Xserver/hw/amix > "$W/log/crlf-files.txt" || true
-[ -s "$W/log/crlf-files.txt" ] && xargs sed -i 's/\r$//' < "$W/log/crlf-files.txt"
-for p in zz9000hw-modes p5-1-solidrect-alu p5-2-copyarea-expose p5-3-setspans-alu \
-    p5-4-copyarea-alu p5-5-copyarea-onebox p5-6-stores32 p5-7-shortruns \
-    rt04-monsw-hook rt07-card-blitter rt07b-small-fills rt07c-zeroline-bias \
-    rt08-banded-default rt10-console-keyboard; do
-	patch -p1 --no-backup-if-mismatch < "$W/patches/amix-z3660rtg/$p.patch" > "$W/log/patch-$p.log"
-done
-# local deviation: the per-GC trace lines only with -DZZ9000_DEBUG
-python3 - programs/Xserver/hw/amix/rtg/zz9000/zz9000screen.c <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
-for a in ['    ErrorF("ZZ9000CreateGC: depth=%d\\n", pGC->depth);\n',
-          '    ErrorF("ZZ9000CreateGC: pPriv=%p\\n", pGC->devPrivates[rtgGCPrivateIndex].ptr);\n']:
-    assert s.count(a) == 1, a
-    s = s.replace(a, "#ifdef ZZ9000_DEBUG\n" + a + "#endif\n")
-open(p, "w").write(s)
-PY
-# local fix: CopyWindow chose the box order from old - new the wrong way round
-# (smeared partly covered windows on every move); same walk as CopyArea now
-patch --no-backup-if-mismatch programs/Xserver/hw/amix/rtg/zz9000/zz9000draw.c \
-	< "$W/local-copywindow-order.patch" > "$W/log/patch-local-copywindow-order.log"
-# local fix: PaintWindow filled pixmap backgrounds and borders with the tile's
-# first pixel ("not yet tiled"), so every CDE backdrop came out a plain colour
-patch --no-backup-if-mismatch programs/Xserver/hw/amix/rtg/zz9000/zz9000draw.c \
-	< "$W/local-paintwindow-tile.patch" > "$W/log/patch-local-paintwindow-tile.log"
-# local fix: FillTiled/FillStippled/FillOpaqueStippled spans were solid fills
-# ("TODO"), so tiled and stippled rectangles (dtstyle's backdrop preview,
-# Motif's insensitive shading) came out as plain blocks
-patch -p1 --no-backup-if-mismatch < "$W/local-pattern-fill.patch" > "$W/log/patch-local-pattern-fill.log"
-# local fix: amixBell and amixKbdCtrl were empty stubs, so X never beeped (CDE's
-# Beep settings, ^G); now a square wave on /dev/audio, played by a grandchild
-patch -p1 --no-backup-if-mismatch < "$W/local-bell.patch" > "$W/log/patch-local-bell.log"
-# local change: PutImage of a 16-bit ZPixmap under GXcopy straight into the
-# drawable (no mi span list), the aligned middle of each row by move16 --
-# MIT-SHM's swap of a 512x320 Mesa image went from 43 ms toward 13 ms
-patch -p1 --no-backup-if-mismatch < "$W/local-putimage-move16.patch" > "$W/log/patch-local-putimage-move16.log"
-# local change: the ZZ9K-SOFT3D extension -- a 3D client's off-screen VRAM
-# frame copied into its window through the clip list by the card's blitter
-# (TinyGL on the Z3660's soft3D), so menus and overlapping windows survive
-patch -p1 --no-backup-if-mismatch < "$W/local-soft3d-swap.patch" > "$W/log/patch-local-soft3d-swap.log"
 # local fix: AMIX's AF_UNIX socket file (libsocket over ticots) is a FIFO, as
 # on Sun SVR4; xtrans expected S_IFSOCK, so every server reset (the last
 # client gone) closed and re-made the UNIX listener, and a client connecting
@@ -156,11 +105,6 @@ patch -p1 --no-backup-if-mismatch < "$W/local-rtg-cirrus.patch" > "$W/log/patch-
 # card takes -device too.  rtgCoreFuncsRec grows .device: RTG_CORE_VERSION 2
 patch -p1 --no-backup-if-mismatch < "$W/local-rtg-z3660.patch" > "$W/log/patch-local-rtg-z3660.log"
 
-# local change: MIT-SHM on (Mesa's back buffer, x11perf -shmput); the port
-# kernel's ISSUE-62/66 fixes made shmget/shmat safe, shmband-tested 2026-10-25
-sed -i 's|^/\* MIT-SHM is independent of shared libraries and is unsafe on AMIX. \*/$|/* MIT-SHM: safe since the port kernel'"'"'s ISSUE-62/66 shm fixes */|; s|^#define HasShm NO$|#define HasShm YES|' config/cf/amix.cf
-grep -q '^#define HasShm YES$' config/cf/amix.cf
-
 # 2. the mirror sysroot: the toolchain's plus /usr/amiga, libscreen.so, libdbm.a
 # (the AMIX sysroot has them: developer/amix/sysroot; else from an HDF)
 D=$SYSROOT
@@ -197,7 +141,11 @@ cd "$W/src/xc"
 # /usr/x11r6/lib/X11/rgb.txt), not an ndbm database: until 2026-11-20 the
 # server read stock AMIX's /usr/X/lib/rgb.dir/.pag (Commodore's Xcore), which
 # an AMIX without Xcore lacks
-{ printf '#define AmixSysroot %s\n#define AmixXStubDir %s\n#define UseRgbTxt YES\n' "$M" "$W/stub"
+# HasShm: MIT-SHM on (Mesa's back buffer, x11perf -shmput); the port
+# kernel's ISSUE-62/66 fixes made shmget/shmat safe, shmband-tested 2026-10-25.
+# host.def comes after amix.cf (site.def's AfterVendorCF), so it overrides
+# amix.cf's HasShm (AmixHasShm, NO for the stock kernel) as #undef/#define
+{ printf '#define AmixSysroot %s\n#define AmixXStubDir %s\n#define UseRgbTxt YES\n#undef HasShm\n#define HasShm YES\n' "$M" "$W/stub"
   cat "$W/files/host.def"; } > config/cf/host.def
 sed -i '127s|^/\* #include <host.def> \*/$|#include <host.def>|' config/cf/site.def
 chmod +x "$W/imakecpp.sh"
