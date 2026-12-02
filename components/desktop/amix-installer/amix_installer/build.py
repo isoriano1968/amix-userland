@@ -28,10 +28,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 
 from . import plan
 
+# every build's full log: XDG's state directory, build-<date>-<time>.log,
+# build.log naming the newest
+LOG_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+                       "amix-installer")
 CACHE = os.path.expanduser(os.environ.get("AMIX_INSTALLER_CACHE", "~/.cache/amix-installer"))
 LOCAL_REPO = os.path.expanduser(os.environ.get("AMIX_LOCAL_REPO", "~/.local/share/amix-installer/repo"))
 DEFAULT_SOURCE = "https://github.com/isoriano1968/amix-userland.git"
@@ -741,6 +746,59 @@ def build(src, stem, repo, log=None):
     return fmri[0]
 
 
+class BuildLog(object):
+    """One build's log file in LOG_DIR (build-YYYYMMDD-HHMMSS.log, -2, -3...
+    for a second build in the same second), build.log the symlink to the
+    newest; write() adds a line and flushes, so a crash keeps what was
+    written.  The window shows only the last lines; this is the whole log."""
+
+    def __init__(self, what, log_dir=None, now=None):
+        d = log_dir or LOG_DIR
+        os.makedirs(d, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
+        n = 1
+        while True:
+            name = "build-%s%s.log" % (stamp, "" if n == 1 else "-%d" % n)
+            try:
+                fd = os.open(os.path.join(d, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+                break
+            except FileExistsError:
+                n += 1
+        self.path = os.path.join(d, name)
+        self._f = os.fdopen(fd, "w", encoding="utf-8", errors="replace")
+        link = os.path.join(d, "build.log")
+        tmp = link + ".%d" % os.getpid()
+        try:
+            if os.path.lexists(tmp):
+                os.unlink(tmp)
+            os.symlink(name, tmp)
+            os.replace(tmp, link)
+        except OSError:
+            pass                        # the log itself matters, the link is a help
+        from . import __version__
+        self.write("amix-installer %s: build %s (%s)" % (__version__, what,
+                                                         time.strftime("%Y-%m-%d %H:%M:%S %Z",
+                                                                       time.localtime(now))))
+
+    def write(self, line):
+        if self._f:
+            self._f.write(line + "\n")
+            self._f.flush()
+
+    def tee(self, log=None):
+        """A log function that writes here and passes the line on to log."""
+        def f(s):
+            self.write(s)
+            if log:
+                log(s)
+        return f
+
+    def close(self):
+        if self._f:
+            self._f.close()
+            self._f = None
+
+
 def build_many(src_spec, stems, bundled=None, log=None):
     """The CLI's and the window's way in: source, local repository, builds."""
     src = source_dir(src_spec, log)
@@ -773,9 +831,20 @@ def main_cli(src_spec, stems, list_only=False):
             for b in bad:
                 print("amix-installer: " + b, file=sys.stderr)
             return 1
-        repo, done = build_many(src, stems, log=log)
-        print("local repository: %s" % repo)
-        return 0
     except BuildError as e:
         print("amix-installer: %s" % e, file=sys.stderr)
         return 1
+    blog = BuildLog(" ".join(stems))
+    print("log: %s" % blog.path, flush=True)
+    try:
+        repo, done = build_many(src, stems, log=blog.tee(log))
+        blog.write("local repository: %s" % repo)
+        print("local repository: %s" % repo)
+        return 0
+    except (BuildError, OSError) as e:
+        blog.write("FAILED: %s" % e)
+        print("amix-installer: %s" % e, file=sys.stderr)
+        print("amix-installer: the whole log: %s" % blog.path, file=sys.stderr)
+        return 1
+    finally:
+        blog.close()

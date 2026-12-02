@@ -58,6 +58,7 @@ class BuildPage(object):
         self.show_all = False
         self.busy = None            # "look" or "build" while a thread runs
         self.lines = []
+        self.log_path = None        # the running or last build's whole log (build.BuildLog)
         self.src_dir = None
 
     # -- page ----------------------------------------------------------------
@@ -193,7 +194,9 @@ class BuildPage(object):
         bar.append(b)
         self.box.append(bar)
 
-        pg = Adw.PreferencesGroup(title="Log")
+        pg = Adw.PreferencesGroup(title="Log",
+                                  description=("The whole log: %s" % self.log_path) if self.log_path
+                                  else "Each build also writes its whole log to %s" % build.LOG_DIR)
         frame = Gtk.Frame()
         self.logview = Gtk.TextView(editable=False, cursor_visible=False, monospace=True)
         self.logview.set_wrap_mode(Gtk.WrapMode.NONE)
@@ -297,14 +300,25 @@ class BuildPage(object):
         stems = sorted(self.chosen)
         self.busy = "build"
         self.lines = []
+        try:
+            blog = build.BuildLog(" ".join(stems))
+            self.log_path = blog.path
+        except OSError as e:
+            blog = None
+            self.log_path = None
+            self.lines.append("no log file: %s" % e)
         self.refresh()
 
         def work():
             try:
-                repo, done = build.build_many(self.src_dir or self.source, stems, log=self._log)
+                repo, done = build.build_many(self.src_dir or self.source, stems,
+                                              log=blog.tee(self._log) if blog else self._log)
                 err = None
             except (build.BuildError, OSError) as e:
                 repo, done, err = None, [], str(e)
+            if blog:
+                blog.write("FAILED: %s" % err if err else "local repository: %s" % repo)
+                blog.close()
             GLib.idle_add(self._built, repo, done, err)
         threading.Thread(target=work, daemon=True).start()
 
@@ -312,7 +326,7 @@ class BuildPage(object):
         self.busy = None
         if err:
             self._add_line("FAILED: " + err)
-            self.win.toast("The build failed: see the log")
+            self.win.toast("The build failed: see %s" % (self.log_path or "the log"))
         else:
             new = [f for _, f in done if f]
             self.win.toast("%d package%s published into your repository" % (len(new), "" if len(new) == 1 else "s")

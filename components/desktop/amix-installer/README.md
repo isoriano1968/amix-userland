@@ -136,6 +136,11 @@ core 1's headers from amix-gate: an amix-gate checkout beside your own
 amix-userland checkout is used as it is, else the Build tab fetches
 `usr/src/firmware/core1` of amix-gate (a sparse clone of a few MB) into
 `~/.cache/amix-installer/src/amix-gate` (0.9.4).
+Every build writes its whole log to
+`$XDG_STATE_HOME/amix-installer/build-YYYYMMDD-HHMMSS.log`
+(`~/.local/state/amix-installer` by default), with `build.log` there naming
+the newest; the tab shows its path and the window only the last 400 lines
+(0.9.6). `--build` writes the same file and names it on a failure.
 
 The component list puts what changed in amix-userland since it was
 published first, marked **Updated** (a newer version, or new commits), with

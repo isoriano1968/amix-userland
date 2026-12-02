@@ -1,9 +1,14 @@
 """build.py: the components new or newer than a repository, the build
 sysroot unpacked from packages, the local repository."""
+import contextlib
+import importlib
+import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -356,6 +361,106 @@ class Problems(unittest.TestCase):
         finally:
             os.environ.clear()
             os.environ.update(env)
+
+
+class Log(unittest.TestCase):
+    """Every build's whole log in a file (the window keeps only its tail)."""
+
+    def test_file_link_and_same_second(self):
+        with tempfile.TemporaryDirectory() as d:
+            now = 1764710000.0
+            a = build.BuildLog("desktop/cde-apps", log_dir=d, now=now)
+            a.tee()("line one")
+            a.close()
+            b = build.BuildLog("library/pth", log_dir=d, now=now)
+            seen = []
+            b.tee(seen.append)("line two")
+            b.close()
+            stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
+            self.assertEqual(os.path.basename(a.path), "build-%s.log" % stamp)
+            self.assertEqual(os.path.basename(b.path), "build-%s-2.log" % stamp)
+            self.assertEqual(seen, ["line two"])
+            with open(a.path) as f:
+                text = f.read()
+            self.assertIn("build desktop/cde-apps", text)
+            self.assertTrue(text.endswith("line one\n"))
+            link = os.path.join(d, "build.log")
+            self.assertEqual(os.readlink(link), os.path.basename(b.path))
+            self.assertEqual(sorted(os.listdir(d)), sorted(["build.log", os.path.basename(a.path),
+                                                            os.path.basename(b.path)]))
+
+    def test_xdg_state_home(self):
+        env = dict(os.environ)
+        try:
+            os.environ["XDG_STATE_HOME"] = "/x/state"
+            importlib.reload(build)
+            self.assertEqual(build.LOG_DIR, "/x/state/amix-installer")
+            del os.environ["XDG_STATE_HOME"]
+            importlib.reload(build)
+            self.assertEqual(build.LOG_DIR, os.path.expanduser("~/.local/state/amix-installer"))
+        finally:
+            os.environ.clear()
+            os.environ.update(env)
+            importlib.reload(build)
+
+    def test_cli_failure_names_the_log(self):
+        saved = {n: getattr(build, n) for n in ("LOG_DIR", "source_dir", "resolve", "problems",
+                                                "build_many")}
+
+        def fail(src, stems, bundled=None, log=None):
+            log("compiling")
+            raise build.BuildError("gmake build failed:\nfatal error: pthread.h")
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                build.LOG_DIR = d
+                build.source_dir = lambda spec, log=None: "/src"
+                build.resolve = lambda src, s: s
+                build.problems = lambda: []
+                build.build_many = fail
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    rc = build.main_cli(None, ["desktop/cde-apps"])
+            finally:
+                for n, v in saved.items():
+                    setattr(build, n, v)
+            self.assertEqual(rc, 1)
+            path = os.path.join(d, os.readlink(os.path.join(d, "build.log")))
+            self.assertIn(path, err.getvalue())
+            with open(path) as f:
+                text = f.read()
+            self.assertIn("compiling\n", text)
+            self.assertIn("FAILED: gmake build failed:\nfatal error: pthread.h", text)
+
+
+@unittest.skipUnless(shutil.which("pkg-config"), "no pkg-config")
+class PkgConfig(unittest.TestCase):
+    """tools/amix-pkg-config, which the recipes the Build tab runs call: every
+    path after -I, -L or -include points into the sysroot, with pkg-config
+    0.29 (OpenIndiana) as with pkgconf (Debian, Ubuntu): pth's pth_cflags
+    variable once reached the compiler as /usr/local/gnu/include/pthread.h."""
+
+    def test_variable_and_flags_in_sysroot(self):
+        with tempfile.TemporaryDirectory() as s:
+            pc = os.path.join(s, "usr", "local", "gnu", "lib", "pkgconfig")
+            os.makedirs(pc)
+            with open(os.path.join(pc, "pth.pc"), "w") as f:
+                f.write("prefix=/usr/local/gnu\nlibdir=${prefix}/lib\nincludedir=${prefix}/include\n"
+                        "pth_cflags=-I${includedir} -include ${includedir}/pthread.h\n\n"
+                        "Name: pth\nDescription: t\nVersion: 2.0.7\n"
+                        "Libs: -L${libdir} -lpth\nCflags: -I${includedir}\n")
+            s = os.path.realpath(s)
+            env = dict(os.environ, AMIX_SYSROOT=s)
+            tool = os.path.join(ROOT, "tools", "amix-pkg-config")
+
+            def run(*a):
+                return subprocess.run(["sh", tool] + list(a), env=env, stdout=subprocess.PIPE,
+                                      universal_newlines=True, check=True).stdout.split()
+            inc = s + "/usr/local/gnu/include"
+            self.assertEqual(run("--variable=pth_cflags", "pth"),
+                             ["-I" + inc, "-include", inc + "/pthread.h"])
+            self.assertEqual(run("--cflags", "--libs", "pth"),
+                             ["-I" + inc, "-L" + s + "/usr/local/gnu/lib", "-Wl,-R,/usr/local/gnu/lib",
+                              "-lpth"])
 
 
 if __name__ == "__main__":
