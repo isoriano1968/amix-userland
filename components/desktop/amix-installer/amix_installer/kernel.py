@@ -13,7 +13,13 @@ the base kernel says which (a port kernel defines cputype):
   KIT.sha256   checksums, and the manifest: every *.o listed is linked and
                every patch_*.py (its cdevsw slot) runs, in the order listed;
   KIT.info     id=, major=, node=, line=030|040, init=, intr=, entries=, streams=,
-               provides= (globals the kernel may have already: see relink);
+               provides= (globals the kernel may have already: see relink),
+               conflicts= (symbols of the base or of an earlier kit that mean
+               the board is driven already: refused), requires= (symbols the
+               base or an earlier kit must define), overrides= (base globals
+               the kit replaces: weakened on a copy of the base by the kit's
+               kit_override.py before the link), keeps= (of those, the ones
+               whose base body stays callable as <sym>_stock);
   check_relink_relocs.py, the loader check run on the result.
 A kit without KIT.info (rtgfb-kit 0.1) is taken with the facts in DRIVERS and
 no boot routine.
@@ -58,7 +64,7 @@ class Driver(object):
     KIT.info overrides these facts."""
 
     def __init__(self, id, card, kind, node, major, entries=(), lines=("030",), init=None,
-                 streams=False, intr=None, gate=None, bmajor=None, cmajor=None):
+                 streams=False, intr=None, gate=None, bmajor=None, cmajor=None, form=None):
         self.id, self.card, self.kind = id, card, kind
         self.node, self.major = node, major          # /dev/<node>, character major
         # a storage driver (kind "storage") adds a controller to AMIX's own
@@ -72,6 +78,12 @@ class Driver(object):
         # symbols that mean the base has this driver built in already (any
         # binding, locals too): the kit is refused (z3660rtg on the z3660 variant)
         self.conflicts = ()
+        # symbols the base or an earlier kit must define (vt040: the RTG
+        # driver's VT hooks), base globals the kit replaces (weakened on a
+        # copy of the base), and those whose base body it calls (<sym>_stock)
+        self.requires = ()
+        self.overrides = ()
+        self.keeps = ()
         self.entries = tuple(entries)                # defined exactly once after the link
         self.lines = tuple(lines)                    # kernel lines the kit is built for
         self.init = init                             # its boot routine, called by the stub
@@ -79,13 +91,16 @@ class Driver(object):
         self.streams = streams
         self.package = "developer/amix/%s-kit" % id
         self.gate = gate or id                       # its folder in amix-gate's io/
+        self.form = form                             # a second kit of that folder:
+                                                     # port/kit-040-<form>
         self.env = "AMIX_%s_KIT" % id.upper()
 
     def with_info(self, info):
         """This driver with a kit's KIT.info facts (info: dict, or None:
         a kit before KIT.info, linked without a boot routine)."""
         d = Driver(self.id, self.card, self.kind, self.node, self.major, self.entries,
-                   self.lines, None, self.streams, None, self.gate, self.bmajor, self.cmajor)
+                   self.lines, None, self.streams, None, self.gate, self.bmajor, self.cmajor,
+                   self.form)
         if info:
             if info.get("id", d.id) != d.id:
                 raise KernelError("the %s kit says it is %s" % (d.id, info["id"]))
@@ -102,6 +117,12 @@ class Driver(object):
                     setattr(d, k, int(info[k]))
             d.provides = tuple(info.get("provides", "").split())
             d.conflicts = tuple(info.get("conflicts", "").split())
+            d.requires = tuple(info.get("requires", "").split())
+            d.overrides = tuple(info.get("overrides", "").split())
+            d.keeps = tuple(info.get("keeps", "").split())
+            if [k for k in d.keeps if k not in d.overrides]:
+                raise KernelError("the %s kit keeps %s, which it does not override"
+                                  % (d.id, ", ".join(k for k in d.keeps if k not in d.overrides)))
             if "entries" in info:
                 d.entries = tuple(info["entries"].split())
             d.streams = info.get("streams") == "yes"
@@ -157,6 +178,26 @@ DRIVERS = {
     "a4091": Driver("a4091", "A4091 SCSI", "storage", None, None,
                     ("a4091q", "a4092q", "a4770q", "a4091queue", "a4091_scsicard"),
                     lines=("030", "040"), bmajor=18, cmajor=40),
+    # the A3000 + Z3660 kernel's own drivers as kits (amix-gate profile
+    # a3000-z3660-528m): the RTG driver with the Z3660 rows at major 49 (a
+    # second kit of io/zz9000), the Ethernet with its INT6 receive (a second
+    # kit of io/z3660net), the RTG virtual terminals, the fixed stock audio
+    # driver, /dev/paula and /dev/random
+    "zz9000-z3660": Driver("zz9000-z3660", "Z3660 RTG (zz9000)", "graphics", "zz9000", 49,
+                           ("zz9000open", "zz9000close", "zz9000read", "zz9000write",
+                            "zz9000ioctl", "zz9000mmap"), lines=("040",), init="zz9000init",
+                           gate="zz9000", form="z3660"),
+    "z3660eth-int6": Driver("z3660eth-int6", "Z3660 Ethernet (INT6)", "network", "zen0", 51,
+                            ("z3660ethinfo",), lines=("040",), streams=True, gate="z3660net",
+                            form="int6"),
+    "vt040": Driver("vt040", "RTG virtual terminals", "console", None, None, (),
+                    lines=("040",), gate="vt"),
+    "audio": Driver("audio", "Amiga audio (fixed)", "sound", "audio", 46, ("paula_busy",),
+                    lines=("040",), streams=True),
+    "paula": Driver("paula", "Paula registers", "sound", "paula", 53,
+                    ("paulaopen", "paulaclose", "paulaioctl"), lines=("040",)),
+    "random": Driver("random", "random numbers", "system", "random", 48,
+                     ("randopen", "randclose", "randread", "randwrite"), lines=("040",)),
 }
 # the stub calls graphics before network
 KIND_ORDER = ("storage", "graphics", "network")
@@ -176,6 +217,7 @@ def kernel_name(ids):
 
 SHN_UNDEF, SHN_ABS, SHN_COMMON = 0, 0xfff1, 0xfff2
 STB_LOCAL = 0
+STB_GLOBAL = 1
 
 
 class KernelError(Exception):
@@ -229,10 +271,10 @@ def find_kit(drv="rtgfb", line="030"):
     if line not in LINES:
         raise KernelError("no kernel line %s" % line)
     sfx = "" if line == "030" else "-" + line
-    env = d.env if line == "030" else "AMIX_%s_%s_KIT" % (d.id.upper(), line)
+    env = d.env if line == "030" else "AMIX_%s_%s_KIT" % (d.id.upper().replace("-", "_"), line)
     cands = [os.environ.get(env),
-             os.path.expanduser("~/Sources/usr-amix/amix-gate/usr/src/uts/amiga/io/%s/port/kit%s"
-                                % (d.gate, sfx)),
+             os.path.expanduser("~/Sources/usr-amix/amix-gate/usr/src/uts/amiga/io/%s/port/kit%s%s"
+                                % (d.gate, sfx, "-" + d.form if d.form else "")),
              os.path.join(_share_dir(), d.id + sfx)]
     for k in cands:
         if not k:
@@ -317,6 +359,66 @@ def find_io_init_patch(kits):
         if k and os.path.isfile(os.path.join(k, IO_INIT_PATCH)):
             return os.path.join(k, IO_INIT_PATCH)
     return None
+
+
+OVERRIDE = "kit_override.py"
+
+
+def find_override(drvs, kits):
+    """kit_override.py: the first overriding kit's, else kernel-kit-tools'."""
+    for d in drvs:
+        if d.overrides and os.path.isfile(os.path.join(kits[d.id], OVERRIDE)):
+            return os.path.join(kits[d.id], OVERRIDE)
+    for k in (os.environ.get("AMIX_KIT_TOOLS"), os.path.join(_share_dir(), "kit-tools")):
+        if k and os.path.isfile(os.path.join(k, OVERRIDE)):
+            return os.path.join(k, OVERRIDE)
+    return None
+
+
+def check_kits(base, drvs, kits, listing):
+    """What one kit asks of the base and of the kits linked before it, in link
+    order (as amix-gate's tools/kit-relink.sh): conflicts= with an earlier kit's
+    symbols (any binding: one driver per board, either order), requires= in the
+    base or an earlier kit, overrides= one global definition of the base and
+    no other kit's, keeps= in the base's .text without a <sym>_stock."""
+    if not any(d.conflicts or d.requires or d.overrides for d in drvs):
+        return
+    elf = Elf(base)
+    strong = set(n for n, shndx, bind in elf.symbols()
+                 if n and shndx != SHN_UNDEF and bind == STB_GLOBAL)
+    earlier, overridden = set(), {}
+    for d in drvs:
+        for c in d.conflicts:
+            if c in earlier:
+                raise KernelError("an earlier kit already drives the %s's hardware (%s): the %s "
+                                  "kit is not linked with it" % (d.card, c, d.id))
+        for r in d.requires:
+            if r not in strong and r not in earlier:
+                raise KernelError("the %s kit needs %s, which neither the kernel nor an earlier "
+                                  "kit defines" % (d.id, r))
+        for o in d.overrides:
+            n = [1 for x, shndx, bind in elf.symbols()
+                 if x == o and shndx != SHN_UNDEF and bind == STB_GLOBAL]
+            if len(n) != 1:
+                raise KernelError("the %s kit replaces %s, which is not one global definition "
+                                  "of this kernel" % (d.id, o))
+            if o in overridden:
+                raise KernelError("the %s and %s kits both replace %s" % (overridden[o], d.id, o))
+            overridden[o] = d.id
+        for k in d.keeps:
+            if elf.defined_in(k) != [".text"]:
+                raise KernelError("the %s kit keeps %s, which is not in this kernel's .text"
+                                  % (d.id, k))
+            if k + "_stock" in strong:
+                raise KernelError("this kernel has %s_stock already" % k)
+        for n in listing[d.id]:
+            if n.endswith(".o"):
+                with open(os.path.join(kits[d.id], n), "rb") as f:
+                    try:
+                        syms = Elf(f.read()).symbols()
+                    except KernelError:
+                        continue
+                earlier.update(x for x, shndx, bind in syms if x and shndx != SHN_UNDEF)
 
 
 # where developer/amix/gcc-27 installs the cross tools (not on the user's PATH),
@@ -478,7 +580,8 @@ def check_result(data, ids=("rtgfb",)):
     defs = elf.defined()
     drvs = _drivers(ids)
     need = [s for d in drvs for s in d.entries + ((d.init,) if d.init else ()) +
-            ((d.intr,) if d.intr else ()) + tuple(d.provides)]
+            ((d.intr,) if d.intr else ()) + tuple(d.provides) + tuple(d.overrides) +
+            tuple(k + "_stock" for k in d.keeps)]
     need = list(dict.fromkeys(need))
     if [d for d in drvs if d.init]:
         need.append(STUB)
@@ -847,6 +950,14 @@ def relink(base, out, ids, kits=None, ld=None, log=None, asm=None):
             raise KernelError("no %s (package developer/amix/kernel-kit-tools)" % INT2_PATCH)
         check_tools(int2_patch)
     check_base(base, drvs)
+    overrides = [o for d in order for o in d.overrides]
+    keeps = [k for d in order for k in d.keeps]
+    if overrides:
+        override = find_override(order, kits)
+        if not override:
+            raise KernelError("no %s (package developer/amix/kernel-kit-tools)" % OVERRIDE)
+        if os.path.dirname(override) not in [kits[d.id] for d in drvs]:
+            check_tools(override)
     log("base kernel sha256 %s" % hashlib.sha256(base).hexdigest())
     tmp = tempfile.mkdtemp(prefix="amix-kernel-")
     try:
@@ -863,7 +974,20 @@ def relink(base, out, ids, kits=None, ld=None, log=None, asm=None):
             if r.returncode:
                 raise KernelError("%s failed (exit %d)" % (what, r.returncode))
         listing = dict((d.id, [n for n, _ in kit_listing(kits[d.id])]) for d in drvs)
-        objs = kit_objects(base, drvs, kits, listing, log)
+        check_kits(base, order, kits, listing)
+        objs = kit_objects(base, order, kits, listing, log)
+        if overrides:
+            # the base's definitions the kits replace: weakened on a copy,
+            # the kept bodies named <sym>_stock (the kit's kit_override.py)
+            lp = os.path.join(tmp, "unix.base.ovr")
+            cmd = [sys.executable, override, bp, lp]
+            for o in overrides:
+                cmd += ["--weaken", o]
+            for k in keeps:
+                cmd += ["--keep", k]
+            run(cmd, "the base's replaced symbols (%s)" % OVERRIDE)
+            log("replaced in the base: %s" % ", ".join(overrides))
+            bp = lp
         if inits:
             src, obj = os.path.join(tmp, STUB + ".s"), os.path.join(tmp, STUB + ".o")
             with open(src, "w") as f:
@@ -881,7 +1005,7 @@ def relink(base, out, ids, kits=None, ld=None, log=None, asm=None):
         run([ld, "-r", "-o", op, bp] + objs, "ld -r")
         # each kit's own retargets (its cdevsw slot), in its KIT.sha256 order;
         # the shared hooks once each: the level-2 chain, then the boot chain
-        for d in drvs:
+        for d in order:
             for n in listing[d.id]:
                 if n.startswith("patch_") and n.endswith(".py") and \
                         n not in (IO_INIT_PATCH, INT2_PATCH):

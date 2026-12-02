@@ -113,6 +113,22 @@ class Checks(unittest.TestCase):
             kernel.DRIVERS["hydra"].with_info({"id": "zz9000"})
         self.assertIsNone(kernel.DRIVERS["rtgfb"].with_info(None).init)
 
+    def test_overrides(self):
+        """KIT.info overrides=/keeps=/requires= (vt040, audio, paula)"""
+        d = kernel.DRIVERS["vt040"].with_info(
+            {"id": "vt040", "line": "040", "entries": "",
+             "overrides": "DisplayScreen SelectScreen scrcon_put",
+             "keeps": "DisplayScreen SelectScreen scrcon_put",
+             "requires": "zz9000vtinfo zz9000vtpan zz9000vtdirty"})
+        self.assertEqual(d.overrides, ("DisplayScreen", "SelectScreen", "scrcon_put"))
+        self.assertEqual(d.requires[0], "zz9000vtinfo")
+        with self.assertRaisesRegex(kernel.KernelError, "does not override"):
+            kernel.DRIVERS["audio"].with_info({"id": "audio", "keeps": "audioinfo"})
+        t = ("DisplayScreen", "SelectScreen", "scrcon_put")
+        kernel.check_result(elf(text_syms=t + tuple(x + "_stock" for x in t)), [d])
+        with self.assertRaisesRegex(kernel.KernelError, "DisplayScreen_stock"):
+            kernel.check_result(elf(text_syms=t), [d])
+
     def test_int2(self):
         """the level-2 chain: aenintr first, sp@(4) passed on, hooked once"""
         src = kernel.int2_source(["hydraintr"])
