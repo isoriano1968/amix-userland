@@ -1,0 +1,13 @@
+# name, version and what building and running it needs
+name     sysutils/amix-tools
+version  1
+summary  AMIX helpers: netget/netput (a file over TCP), xrun, xshot, dns-enable.sh
+# the 68020..68060 baseline, tools/amix-cpu-scan clean
+cpu      68020
+# libamixc99.so.1 (gcc 14's specs make objects that call C99 functions NEED it)
+require  library/amixc99 >= 2
+file     /opt/amix/bin/netget
+file     /opt/amix/bin/netput
+file     /opt/amix/bin/xrun
+file     /opt/amix/bin/xshot
+file     /opt/amix/bin/dns-enable.sh

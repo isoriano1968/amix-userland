@@ -1,0 +1,5 @@
+#!/bin/sh
+# xshot HOST PORT -- xwd of display :0 sent to HOST:PORT (netrecv.py on the PC);
+# works under dtlogin too, with the server's own authorization file (xrun).
+/opt/amix/bin/xrun /usr/X/bin/xwd -root > /var/tmp/xshot.xwd && /opt/amix/bin/netput $1 $2 /var/tmp/xshot.xwd
+rm -f /var/tmp/xshot.xwd

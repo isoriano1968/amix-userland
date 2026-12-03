@@ -1,0 +1,9 @@
+#!/bin/sh
+# xrun CMD ARGS -- run an X client on :0 with the server's authorization
+# (works under dtlogin, from the serial or a telnet shell); the newest auth
+# file, as a crash leaves the old ones behind
+for a in `ls -t /var/dt/authdir/authfiles/A:0-* 2>/dev/null` /.Xauthority; do
+	[ -r "$a" ] && { XAUTHORITY=$a; export XAUTHORITY; break; }
+done
+DISPLAY=:0; export DISPLAY
+exec "$@"
