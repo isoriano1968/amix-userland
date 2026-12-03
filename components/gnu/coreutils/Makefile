@@ -9,7 +9,9 @@ CLEAN_FILES       = coreutils-$(COMPONENT_VERSION) $(COMPONENT_ARCHIVE)
 # every program upstream installs by default, but stdbuf: it works by
 # LD_PRELOAD of its libstdbuf.so and a constructor in it, which AMIX's ld.so.1
 # (SVR4.0) and our shared libraries (tools/amix-mkshlib) do not give.
-# ginstall is staged as install, its installed name.
+# install is staged as ginstall (GNU's name for it on systems with their
+# own install): AMIX's SVR4 /usr/sbin/install takes other options, and
+# /usr/gnu/bin comes first in bash's PATH.
 PROGS             = $(addprefix src/, \
 	[ b2sum base32 base64 basename basenc cat chgrp chmod chown chroot cksum \
 	comm cp csplit cut date dd df dir dircolors dirname du echo env expand \
@@ -28,5 +30,4 @@ EXTRA_CONF        = --disable-acl --disable-xattr --disable-libcap --disable-lib
 EXTRA_ENV         = ac_cv_prog_cc_c23=no ac_cv_search_getservbyname='-lsocket -lnsl'
 # the programs only, not gnulib-tests (make check's, which do not run here)
 MAKE_TARGET       = SUBDIRS=.
-STAGE_EXTRA       = mv $(STAGE_DIR)$(PREFIX)/bin/ginstall $(STAGE_DIR)$(PREFIX)/bin/install
 include ../gnu.mk
