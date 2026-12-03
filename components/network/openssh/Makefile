@@ -21,7 +21,15 @@ build: $(COMPONENT_ARCHIVE)
 	for p in patches/*.patch; do patch -p1 < $$p || exit 1; done
 	mkdir -p build
 	$(CC_AMIX) -O2 -I$(R)/usr/local/include -c files/amix-net.c -o build/amix-net.o
-	cd build && CC="$(CC_AMIX)" CFLAGS="-O2 -fno-split-wide-types" CPPFLAGS="-I$(R)/usr/local/include" \
+	# ac_cv_lib_ucb_getpagesize=no: AMIX's libc has no getpagesize, so
+	# configure would add -lucb, and libucb.a brings BSD sprintf (returns
+	# char *), signal, setjmp, fopen ... into every program.  The program
+	# exports them, so libamixc99's snprintf (which counts what libc's
+	# sprintf returns) and every library calling it get the BSD sprintf:
+	# %s and %d came out empty, ssh read "/" as ~/.ssh/config and crashed,
+	# sshd failed every connection.  openbsd-compat's getpagesize (sysconf)
+	cd build && ac_cv_lib_ucb_getpagesize=no \
+		CC="$(CC_AMIX)" CFLAGS="-O2 -fno-split-wide-types" CPPFLAGS="-I$(R)/usr/local/include" \
 		LDFLAGS="-L$(R)/usr/local/lib -Wl,-rpath-link,$(R)/usr/local/lib -Wl,-R,/usr/local/lib -Wl,--allow-multiple-definition" \
 		LIBS="$(CURDIR)/build/amix-net.o -lamixc99 -lsocket -lnsl -lgen" \
 		../$(S)/configure --host=m68k-elf --build=x86_64-linux-gnu --prefix=/usr/local --sysconfdir=/etc/ssh \
@@ -29,6 +37,9 @@ build: $(COMPONENT_ARCHIVE)
 		--without-hardening --disable-strip --with-privsep-path=/var/empty --with-pid-dir=/var/run > configure.log 2>&1
 	# the forced header only now: configure takes what cc -E prints
 	$(MAKE) -C build -j8 CC="$(CC_AMIX) -include $(CURDIR)/files/amix-ssh.h" > build/make.log 2>&1 || { grep -E ' error|undefined reference' build/make.log | head -20; exit 1; }
+	# no libucb member in any program (sigvec is in libucb.a only)
+	! grep -q -- '-lucb' build/Makefile
+	for p in $(PROGS) $(LIBX); do [ ! -f build/$$p ] || ! m68k-elf-nm -D --defined-only build/$$p | grep -qw sigvec || { echo "$$p: libucb linked in"; exit 1; }; done
 
 PROGS = ssh scp sftp ssh-add ssh-agent ssh-keygen ssh-keyscan sshd
 LIBX  = sftp-server ssh-keysign sshd-session sshd-auth
