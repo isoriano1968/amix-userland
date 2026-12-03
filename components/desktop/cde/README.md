@@ -82,18 +82,15 @@ cd / && tar xf /var/tmp/cde-amix.tar && sh /usr/dt/AMIX-INSTALL.sh
 `AMIX-INSTALL.sh` does these things:
 - sets owners and modes;
 - creates `/etc/dt` and `/var/dt`;
-- writes `/etc/dt/config/sys.dtprofile`, the session environment new users
-  get: `PATH` with AMIX's tool directories, X11R6.3's shared libraries first
-  (if installed), and bash in terminals (if installed);
-- links X11R6.3's versioned shared libraries into `/usr/x11r6/lib/r63`;
 - writes `/etc/dt/config/C/sys.resources`, which shows dotfiles in file
   dialogs;
 - compiles the ToolTalk types on the machine;
 - installs a `dtterm` terminfo entry.
 
-Files that already exist in `/etc/dt` are left as they are. Users who already
-have a `~/.dtprofile` keep it; add the `AMIX:` lines from the end of
-`/etc/dt/config/sys.dtprofile` to it.
+Files that already exist in `/etc/dt` are left as they are. The session
+environment new users get (`/etc/dt/config/sys.dtprofile`: PATH, bash 5 in
+terminals) is desktop/cde-dtlogin's; users who already have a `~/.dtprofile`
+keep it.
 
 It does not edit `/etc/inetd.conf` or `/etc/services`. It prints the optional
 network services (`dtspcd`, `rpc.ttdbserver`, `rpc.cmsd`) for you to add by
@@ -113,7 +110,7 @@ their files in `/var/tmp`:
 
 | | |
 |---|---|
-| `files/dtlogin/` | Motif, TWM and OPEN LOOK sessions for dtlogin next to CDE (dtlogin itself, `dtconfig`, `Xamix-dt` and `startcde` on the PATH are the package desktop/cde-dtlogin). `mklogo.py` turns a picture of your choice into a dtlogin logo; none is included. |
+| (dtlogin sessions) | The Motif, TWM and OPEN LOOK sessions next to CDE (`Xsession.wm`), dtlogin's start files, `dtconfig`, `Xamix-dt` and `startcde` are the package desktop/cde-dtlogin. |
 | (keymap) | The console's keyboard layout for X is its own package now, x11/amix-xkeymap (tables made by `tools/kmap2xmodmap.py`, `xkeymap-amiga`, the session hook); this package's Xsetup calls it on the login screen when it is installed. |
 | (C locale) | X11R6.3's locale database, with AMIX's C locale (both halves of ISO 8859-1, umlauts in dtterm), is part of x11/x11r6.3 now. |
 
