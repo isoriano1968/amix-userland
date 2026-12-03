@@ -1,0 +1,39 @@
+# z3660-tools: the Z3660's core 1 and HDMI from the AMIX shell.
+#   armbench   load/reload a core 1 image, run h264bench, probe (amix-gate core1/tools)
+#   zzglstat   the GL core's counters and ring (amix-gate core1/tools)
+#   ovloff     the video overlay off (amix-gate core1/tools)
+#   hdmioff    silence on the HDMI sound ring (tools/net/hdmioff.c)
+# armbench is where the core images are, /root/z3660ARMCores (the launchers of
+# vplay, ffplay, amixcast, lamerintro and halloween call it there; the q3,
+# uae and wolf cores are packaged there), with a link in /opt/amix/bin.
+COMPONENT_NAME    = z3660-tools
+COMPONENT_VERSION = 1
+
+include ../../../make-rules/shared.mk
+
+export PATH := $(AMIX_TOOLS):$(PATH)
+GATE   = $(AMIX_GATE)/usr/src/firmware/core1
+CFLAGS = -O2 $(AMIX_CPU_BASELINE) -fcommon -w -U__linux__ -Ulinux -D__amix__ -DSVR4 -I$(GATE)/zzgl
+PROGS  = armbench zzglstat ovloff hdmioff
+
+build:
+	@test -f $(GATE)/tools/armbench.c || { echo "no amix-gate in $(AMIX_GATE) (AMIX_GATE)"; exit 1; }
+	mkdir -p $(BUILD_DIR)
+	for p in armbench zzglstat ovloff; do \
+		m68k-elf-gcc $(CFLAGS) -o $(BUILD_DIR)/$$p $(GATE)/tools/$$p.c || exit 1; done
+	m68k-elf-gcc $(CFLAGS) -o $(BUILD_DIR)/hdmioff ../../../tools/net/hdmioff.c
+	for p in $(PROGS); do m68k-elf-strip $(BUILD_DIR)/$$p && \
+		../../../tools/amix-fix-needed $(BUILD_DIR)/$$p > /dev/null || exit 1; done
+
+stage:
+	rm -rf $(STAGE_DIR)
+	mkdir -p $(STAGE_DIR)/root/z3660ARMCores $(STAGE_DIR)/opt/amix/bin
+	cp $(BUILD_DIR)/armbench $(STAGE_DIR)/root/z3660ARMCores/
+	ln -s ../../../root/z3660ARMCores/armbench $(STAGE_DIR)/opt/amix/bin/armbench
+	cp $(BUILD_DIR)/zzglstat $(BUILD_DIR)/ovloff $(BUILD_DIR)/hdmioff $(STAGE_DIR)/opt/amix/bin/
+	chmod 755 $(STAGE_DIR)/root/z3660ARMCores/armbench $(STAGE_DIR)/opt/amix/bin/zzglstat \
+		$(STAGE_DIR)/opt/amix/bin/ovloff $(STAGE_DIR)/opt/amix/bin/hdmioff
+	$(manifest_files)
+	$(CPU_SCAN) $(STAGE_DIR)
+
+.PHONY: build stage
