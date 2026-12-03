@@ -1,18 +1,26 @@
 accepttest: amix_accept() (files/amix_net.h) against libsocket's accept()
 
-"make test" builds build/test/accepttest-old (accept) and accepttest-new
-(amix_accept): the same select()-driven server with an O_NONBLOCK listener,
-as sshd is.  On the AMIX machine, from /tmp:
+"make test" builds three builds of the same select()-driven server with an
+O_NONBLOCK listener, as sshd is:
+    build/test/accepttest-old   libsocket's accept() (stock)
+    build/test/accepttest-blk   the handshake with the listener blocking
+                                (amixc99 2.1, which hung sshd in getmsg)
+    build/test/accepttest-new   amix_accept() (2.2: own TPI handshake,
+                                bounded ack wait)
+On the AMIX machine, from /tmp, one at a time:
 
-    ./accepttest-old 2299 600 > old.log &
-    ./accepttest-new 2299 600 > new.log &      (one at a time)
+    ./accepttest-new 2299 600 > new.log 2>&1 &
 
 From another machine, while a bulk transfer to the AMIX machine runs (an
-ssh session's "cat > /dev/null" of some 100 MB, or a package install):
+ssh session's "cat > /dev/null" of some 20 MB, or a package install), with
+a part of the clients resetting their connection at once, as ssh clients
+that give up do (ConnectTimeout):
 
-    acceptload.py AMIX-HOST 2299 -n 2000 -j 8 -t 10
+    acceptload.py AMIX-HOST 2299 -n 2000 -j 8 -t 10 --rst 0.3
 
 A wedge shows as acceptload's "timeout" count rising (connected, no "OK")
 and, on the server, eagain > 0, fds growing (leaked acceptor streams) and
-idle growing while connections keep arriving.  accepttest-new must show
-timeout=0, eagain=0, strays=0 and a constant fds.
+idle growing while connections keep arriving (-old), or the log stopping
+(-blk: hung in getmsg, kill -9).  accepttest-new must show timeout=0,
+eagain=0, err=0, a constant fds, and say in strays/late/lost/noack what
+the kernel did; aborted counts the reset clients (normal).

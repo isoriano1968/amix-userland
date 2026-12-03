@@ -1,6 +1,6 @@
 # name, version and what building and running it needs
 name     library/amixc99
-version  2.1
+version  2.2
 cpu      68020
 summary  libamixc99.so.1, amixc99.pc, the C99 headers AMIX's gcc 2.7 lacks, and amix_net.h (amix_accept)
 provide  amixc99

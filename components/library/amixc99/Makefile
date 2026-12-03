@@ -19,10 +19,12 @@
 #
 # 2.1 adds amix_net.h: amix_accept(), accept() for O_NONBLOCK listeners on
 # AMIX's libsocket (files/amix_net.h says why); a header, since the library
-# calls only libc.so.1.  "make test" builds test/accepttest-old and -new for
-# the box (test/README).
+# calls only libc.so.1.  2.2: amix_accept() does the TPI handshake itself
+# with a bounded wait for the ack (2.1 let libsocket's accept() block for
+# it, and sshd hung in getmsg).  "make test" builds test/accepttest-old,
+# -blk and -new for the box (test/README).
 COMPONENT_NAME    = amixc99
-COMPONENT_VERSION = 2.1
+COMPONENT_VERSION = 2.2
 
 include ../../../make-rules/shared.mk
 include ../../../make-rules/shlib.mk
@@ -41,6 +43,7 @@ build:
 test: build
 	mkdir -p $(BUILD_DIR)/test
 	$(TEST_CC) test/accepttest.c -o $(BUILD_DIR)/test/accepttest-old -lsocket -lnsl
+	$(TEST_CC) -DUSE_BLOCKING_ACCEPT test/accepttest.c -o $(BUILD_DIR)/test/accepttest-blk -lsocket -lnsl
 	$(TEST_CC) -DUSE_AMIX_ACCEPT test/accepttest.c -o $(BUILD_DIR)/test/accepttest-new -lsocket -lnsl
 
 stage:
