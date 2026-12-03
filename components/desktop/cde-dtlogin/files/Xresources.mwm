@@ -1,0 +1,6 @@
+!! /usr/dt/config/C/Xresources.d/Xresources.mwm -- AMIX: "Motif (mwm)" in dtlogin's
+!! Options > Session menu; /usr/dt/bin/Xsession.wm starts it
+Dtlogin*altDtsIncrement:	True
+Dtlogin*altDtName:	Motif (mwm)
+Dtlogin*altDtKey:	/usr/motif/bin/mwm
+Dtlogin*altDtStart:	/usr/dt/bin/Xsession.wm mwm

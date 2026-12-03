@@ -1,0 +1,8 @@
+
+# AMIX (desktop/cde-dtlogin): the system's tools in every session (dtterm,
+# the front panel, actions)
+PATH=$PATH:/usr/ucb:/usr/X/bin:/usr/amiga/bin
+[ -d /opt/amix/bin ] && PATH=$PATH:/opt/amix/bin
+export PATH
+# AMIX: bash 5 (shell/bash) in terminals, if installed (dtterm runs $SHELL)
+[ -x /usr/gnu/bin/bash ] && { SHELL=/usr/gnu/bin/bash; export SHELL; }

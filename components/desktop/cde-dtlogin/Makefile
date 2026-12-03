@@ -1,9 +1,11 @@
 # cde-dtlogin: how CDE starts on AMIX: startcde from the console and the
-# dtlogin graphical login, installed off (dtconfig -e turns it on).  Our own
-# files (files/), and desktop/cde's Xconfig for /etc/dt/config.
+# dtlogin graphical login, installed off (dtconfig -e turns it on), with the
+# Motif/TWM/OpenLook sessions beside CDE (Xsession.wm) and the session
+# environment new users get (/etc/dt/config/sys.dtprofile).  Our own files
+# (files/), and desktop/cde's Xconfig and sys.dtprofile for /etc/dt/config.
 #   make stage   build/stage
 COMPONENT_NAME    = cde-dtlogin
-COMPONENT_VERSION = 1.0.8
+COMPONENT_VERSION = 1.0.9
 
 include ../../../make-rules/shared.mk
 
@@ -14,11 +16,13 @@ include ../../../make-rules/shared.mk
 CDE_CONFIG  = $(firstword $(wildcard $(AMIX_SYSROOT)/usr/dt/config/Xconfig ../cde/build/stage/usr/dt/config/Xconfig))
 CDE_XCONFIG = $(if $(CDE_CONFIG),$(CDE_CONFIG),../cde/build/stage/usr/dt/config/Xconfig)
 CDE_XRES    = $(dir $(CDE_XCONFIG))C/Xresources
+CDE_PROFILE = $(dir $(CDE_XCONFIG))sys.dtprofile
 LOGO_SRC    = ../../../doc/assets/amix-logo.png
 
 build:
 	@test -f $(CDE_XCONFIG) || { echo "no desktop/cde Xconfig (in $(AMIX_SYSROOT) or ../cde/build/stage): install desktop/cde or make -C ../cde stage"; exit 1; }
-	sh -n files/startcde && sh -n files/Xamix-dt && sh -n files/dtlogin.rc && sh -n files/dtconfig
+	sh -n files/startcde && sh -n files/Xamix-dt && sh -n files/dtlogin.rc && sh -n files/dtconfig && \
+		sh -n files/Xsession.wm
 	mkdir -p $(BUILD_DIR)
 	# dtdetach: dtlogin in a session of its own (the start script); the
 	# 68020..68060 baseline, libc only
@@ -38,17 +42,30 @@ build:
 		'Dtlogin*logo*bitmapFile:	/usr/dt/appconfig/icons/C/AmixLogo.pm' \
 		'Dtlogin*greeting.labelString:	Welcome to AMIX on %LocalHost%' \
 		'Dtlogin*greeting.persLabelString:	Welcome to AMIX, %s'; } > $(BUILD_DIR)/Xresources
+	# the session environment new users get (dtlogin copies the site's
+	# sys.dtprofile, read before /usr/dt/config's, to ~/.dtprofile at their
+	# first login): CDE's own file with the AMIX lines after it
+	cat $(CDE_PROFILE) files/sys.dtprofile.amix > $(BUILD_DIR)/sys.dtprofile
+	sh -n $(BUILD_DIR)/sys.dtprofile
 
 stage: build
 	rm -rf $(STAGE_DIR)
 	mkdir -p $(STAGE_DIR)/usr/bin $(STAGE_DIR)/usr/dt/bin $(STAGE_DIR)/etc/init.d \
-		$(STAGE_DIR)/etc/dt/config/C $(STAGE_DIR)/usr/dt/appconfig/icons/C
+		$(STAGE_DIR)/etc/dt/config/C $(STAGE_DIR)/usr/dt/appconfig/icons/C \
+		$(STAGE_DIR)/usr/dt/config/C/Xresources.d
 	cp files/startcde $(STAGE_DIR)/usr/bin/startcde
 	cp files/Xamix-dt $(STAGE_DIR)/usr/dt/bin/Xamix-dt
 	cp files/dtconfig $(STAGE_DIR)/usr/dt/bin/dtconfig
 	cp $(BUILD_DIR)/dtdetach $(STAGE_DIR)/usr/dt/bin/dtdetach
+	cp files/Xsession.wm $(STAGE_DIR)/usr/dt/bin/Xsession.wm
 	chmod 755 $(STAGE_DIR)/usr/bin/startcde $(STAGE_DIR)/usr/dt/bin/Xamix-dt \
-		$(STAGE_DIR)/usr/dt/bin/dtconfig $(STAGE_DIR)/usr/dt/bin/dtdetach
+		$(STAGE_DIR)/usr/dt/bin/dtconfig $(STAGE_DIR)/usr/dt/bin/dtdetach $(STAGE_DIR)/usr/dt/bin/Xsession.wm
+	# dtlogin's Options > Session entries (CDE reads /usr/dt's Xresources.d
+	# and /etc/dt's, the site's first)
+	cp files/Xresources.mwm files/Xresources.twm files/Xresources.olwm $(STAGE_DIR)/usr/dt/config/C/Xresources.d/
+	chmod 644 $(STAGE_DIR)/usr/dt/config/C/Xresources.d/*
+	cp $(BUILD_DIR)/sys.dtprofile $(STAGE_DIR)/etc/dt/config/sys.dtprofile
+	chmod 444 $(STAGE_DIR)/etc/dt/config/sys.dtprofile
 	# off: no rc2.d link (dtconfig -e makes S99dtlogin and the K10 links)
 	cp files/dtlogin.rc $(STAGE_DIR)/etc/init.d/dtlogin
 	chmod 744 $(STAGE_DIR)/etc/init.d/dtlogin

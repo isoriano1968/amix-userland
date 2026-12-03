@@ -1,0 +1,6 @@
+!! /usr/dt/config/C/Xresources.d/Xresources.twm -- AMIX: "TWM" in dtlogin's
+!! Options > Session menu; /usr/dt/bin/Xsession.wm starts it
+Dtlogin*altDtsIncrement:	True
+Dtlogin*altDtName:	TWM
+Dtlogin*altDtKey:	/usr/x11r6/bin/twm
+Dtlogin*altDtStart:	/usr/dt/bin/Xsession.wm twm

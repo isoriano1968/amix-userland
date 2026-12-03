@@ -22,6 +22,8 @@ The CDE desktop (desktop/cde) on the machine's graphics card, in two ways:
 | `/usr/dt/bin/Xamix-dt` | the X server as dtlogin and startcde start it: memory limits, fonts, the card's mode |
 | `/usr/dt/bin/dtconfig` | dtlogin on and off at boot, as on Solaris |
 | `/etc/init.d/dtlogin` | the boot script; not linked into `rc2.d` until `dtconfig -e` |
+| `/usr/dt/bin/Xsession.wm`, `/usr/dt/config/C/Xresources.d/Xresources.{mwm,twm,olwm}` | dtlogin's Options > Session entries beside CDE: Motif (desktop/motif's mwm, opaque move), TWM (x11/twm), OpenLook (stock AMIX olwm) |
+| `/etc/dt/config/sys.dtprofile` | the session environment new users get at their first login: CDE's file plus PATH with AMIX's tool directories and bash 5 (`/usr/gnu/bin/bash`) as the terminals' shell |
 | `/etc/dt/config/Xconfig`, `Xservers` | dtlogin's configuration: desktop/cde's Xconfig, one local server `:0` through `Xamix-dt`, with `-nomove16` (the 528 MB Z3660 kernel hangs on move16 to user pages) |
 
 X server log: `/var/dt/Xamix.log`; session log: `$HOME/.dt/startlog`.
