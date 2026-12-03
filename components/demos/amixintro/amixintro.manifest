@@ -1,7 +1,22 @@
 # name, version and what building and running it needs
 name     demos/amixintro
-summary  AMIX intro on Mesa 3.1 and TinyGL
-build    x11/mesa-31
-build    library/tinygl
-require  library/lib060
+version  2
+summary  LamerCube intros: LamerCubeAMIX (Mesa 18 + GLUT) and LameCubeAMIGA42 (TinyGL)
+# 68060 only: lib060 (static, 060 code) and TinyGL's soft3D path (move16)
+cpu      68060
 require  x11/x11r6.3
+require  x11/mesa-183
+require  library/glu
+require  library/freeglut
+# libamixc99.so.1 (gcc 14's specs make objects that call C99 functions NEED it)
+require  library/amixc99 >= 2
+# the music: both programs start mikmod -q on the module (paranoimia.mod in
+# /opt/lamercubeamix by default, third-party, not in the package)
+require  audio/mikmod
+# built into the programs: TinyGL from its source, lib060's archives
+build    library/tinygl
+build    library/lib060
+file     /opt/lamercubeamix/LamerCubeAMIX
+file     /opt/lamercubeamix/LameCubeAMIGA42
+file     /opt/amix/bin/lamercubeamix
+file     /opt/amix/bin/lamecubeamiga42
