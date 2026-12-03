@@ -2,6 +2,7 @@
 #ifndef AMIX_GNU_H
 #define AMIX_GNU_H
 int isblank(int);
+/* AMIX has no CODESET item: amix-gnu.c answers it, the rest goes to libc */
 #define CODESET 0
 char *nl_langinfo(int);
 long long strtoll(const char *, char **, int);

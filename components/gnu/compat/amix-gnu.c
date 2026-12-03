@@ -135,10 +135,16 @@ isblank(int c)
 	return c == ' ' || c == '\t';
 }
 
+/* AMIX's nl_langinfo has the SVR4 items (month and day names, RADIXCHAR...)
+   but no CODESET; amix-gnu.h makes CODESET 0, which no AMIX item is */
 char *
 nl_langinfo(int item)
 {
-	return "ANSI_X3.4-1968";
+	extern char *_nl_langinfo(int);
+
+	if (item == 0)
+		return "ANSI_X3.4-1968";
+	return _nl_langinfo(item);
 }
 
 long long

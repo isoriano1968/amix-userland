@@ -1,0 +1,27 @@
+ls and sort read the month names with nl_langinfo (ABMON_1 + i) whenever
+HAVE_NL_LANGINFO, but include <langinfo.h> only when HAVE_LANGINFO_CODESET.
+AMIX (SVR4 from 1991) has nl_langinfo and ABMON_1 in <langinfo.h> but no
+CODESET, so ABMON_1 is undeclared: include the header for either.
+
+--- a/src/ls.c	2026-09-14 04:05:25.000000000 +0200
++++ b/src/ls.c	2026-12-03 14:05:19.343349983 +0100
+@@ -55,7 +55,7 @@
+ #include <getopt.h>
+ #include <signal.h>
+ 
+-#if HAVE_LANGINFO_CODESET
++#if HAVE_LANGINFO_CODESET || HAVE_NL_LANGINFO
+ # include <langinfo.h>
+ #endif
+ 
+--- a/src/sort.c	2026-09-07 00:16:55.000000000 +0200
++++ b/src/sort.c	2026-12-03 14:05:24.055324340 +0100
+@@ -69,7 +69,7 @@
+   proper_name ("Mike Haertel"), \
+   proper_name ("Paul Eggert")
+ 
+-#if HAVE_LANGINFO_CODESET
++#if HAVE_LANGINFO_CODESET || HAVE_NL_LANGINFO
+ # include <langinfo.h>
+ #endif
+ 

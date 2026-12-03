@@ -4,6 +4,7 @@ version  1
 summary  The GNU tools: a metapackage, with no files of its own
 require  shell/bash
 require  gnu/bison
+require  gnu/coreutils
 require  gnu/diffutils
 require  gnu/findutils
 require  gnu/gawk
