@@ -1,0 +1,69 @@
+AMIX: between Paula and the mixing driver, module by module.
+
+libmikmod for AMIX (audio/libmikmod) tries its "paula" driver first: Paula's
+four channels, nothing mixed by the CPU.  A module with more than four
+channels cannot play there, so the player reloads it on the "amix" driver
+(/dev/audio, mixed in software), and the next module that fits goes back to
+autodetection, that is to Paula.  Only when no driver was asked for (-d).
+
+MIKMOD_AMIX_DEBUG=file appends which driver plays each module (and why a
+reset failed) to that file: the screen belongs to the player's interface.
+
+--- a/src/mikmod.c
++++ b/src/mikmod.c
+@@ -133,6 +133,23 @@
+ PLAYLIST playlist;
+ CONFIG config;
+ MODULE *mf = NULL;				/* current module */
++static int paula_switched;	/* AMIX: drv_amix chosen for a module drv_paula cannot play */
++/* MIKMOD_AMIX_DEBUG=file: which driver plays each module (the screen is
++   the player's, so not stderr) */
++static void amix_debug(const char *fmt, ...)
++{
++	const char *f = getenv("MIKMOD_AMIX_DEBUG");
++	FILE *fp;
++	va_list ap;
++
++	if (!f || !*f || !(fp = fopen(f, "a")))
++		return;
++	va_start(ap, fmt);
++	vfprintf(fp, fmt, ap);
++	va_end(ap);
++	fputc('\n', fp);
++	fclose(fp);
++}
+ BOOL quiet = 0;					/* set if quiet mode is enabled */
+ 
+ typedef enum {
+@@ -788,7 +805,31 @@
+ 				return 1;
+ 			}
+ 			display_loadbanner();
++			/* AMIX: autodetection picks Paula itself (drv_paula, four
++			   voices, no mixing) when /dev/paula is there; a module with
++			   more channels goes to the mixing driver (drv_amix), and the
++			   next one that fits goes back to Paula */
++			if (paula_switched) {
++				md_device = 0;
++				if (MikMod_Reset("") && getenv("MIKMOD_AMIX_DEBUG"))
++					amix_debug("reset to autodetection failed: %s", MikMod_strerror(MikMod_errno));
++				paula_switched = 0;
++			}
+ 			mf = Player_LoadFP(playfile, CFG_MAXCHN, config.curious);
++			if (mf && !config.driver && md_driver && md_driver->Alias &&
++				!strcmp(md_driver->Alias, "paula") && mf->numchn > 4 &&
++				MikMod_DriverFromAlias("amix")) {
++				Player_Free(mf);
++				md_device = MikMod_DriverFromAlias("amix");
++				md_mode |= DMODE_SOFT_MUSIC;
++				MikMod_Reset("");
++				paula_switched = 1;
++				fseek(playfile, 0, SEEK_SET);
++				mf = Player_LoadFP(playfile, CFG_MAXCHN, config.curious);
++			}
++			if (mf)
++				amix_debug("%d channels on %s", mf->numchn,
++						   md_driver && md_driver->Alias ? md_driver->Alias : "?");
+ 			fclose (playfile);
+ 			if (playname) {
+ 				unlink (path_conv_sys(playname));

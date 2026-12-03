@@ -1,0 +1,15 @@
+Without srandom() (HAVE_SRANDOM undefined: AMIX, SVR4.0) the playlist is
+seeded with srand(), so mikmod_random() must draw with rand() too: random()
+is not there to link, and its sequence would not be the seeded one.
+
+--- a/src/mlist.c
++++ b/src/mlist.c
+@@ -49,7 +49,7 @@
+ 
+ static int mikmod_random(int limit)
+ {
+-#if defined(__OS2__)||defined(__EMX__)||defined(__DJGPP__)||defined(_WIN32)||defined(_mikmod_amiga)
++#if defined(__OS2__)||defined(__EMX__)||defined(__DJGPP__)||defined(_WIN32)||defined(_mikmod_amiga)||!defined(HAVE_SRANDOM)
+ 	return rand() % limit;
+ #else
+ 	return random() % limit;
