@@ -22,14 +22,17 @@ build:
 	$(CC) -m68060 -Wl,--allow-multiple-definition -o $(BUILD_DIR)/lamerintro $(BUILD_DIR)/lamerintro.o \
 		`$(PKG_CONFIG) --libs libmikmod zzgl x11` -lsocket -lnsl -L$(L060) -lm060 -lc060 -lm
 
-# the stage: the program and its launcher in /opt/lamerintro (the music goes beside
-# them, it is not part of the package)
+# the stage: the program, its launcher and its textures (assets/) in /opt/lamerintro
+# (the music, intro.xm, goes beside them: a third-party module without a
+# known licence, not part of the package)
 stage: build
 	rm -rf $(STAGE_DIR)
 	mkdir -p $(STAGE_DIR)/opt/lamerintro
 	cp $(BUILD_DIR)/lamerintro lamerintro.sh $(STAGE_DIR)/opt/lamerintro/
 	$(AMIX_TOOLS)/m68k-elf-strip $(STAGE_DIR)/opt/lamerintro/lamerintro
 	chmod 755 $(STAGE_DIR)/opt/lamerintro/*
+	cp assets/*.tga $(STAGE_DIR)/opt/lamerintro/
+	chmod 644 $(STAGE_DIR)/opt/lamerintro/*.tga
 	@$(manifest_files)
 
 .PHONY: build stage

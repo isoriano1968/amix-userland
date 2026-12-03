@@ -13,3 +13,12 @@ require  x11/mesa-183
 require  library/lib060
 file     /opt/lamerintro/lamerintro
 file     /opt/lamerintro/lamerintro.sh
+file     /opt/lamerintro/background.tga
+file     /opt/lamerintro/fonte.tga
+file     /opt/lamerintro/raster.tga
+file     /opt/lamerintro/raster_plain.tga
+file     /opt/lamerintro/sgi.tga
+file     /opt/lamerintro/sinelogo.tga
+file     /opt/lamerintro/star.tga
+file     /opt/lamerintro/title.tga
+file     /opt/lamerintro/trombine.tga
