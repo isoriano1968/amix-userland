@@ -1,0 +1,10 @@
+# name, version and what building and running it needs
+name     library/rtgdev
+version  1.0
+# the 68020..68060 baseline, tools/amix-cpu-scan clean
+cpu      68020
+summary  <amix/rtgdev.h> and rtgls: the RTG boards (Z3660 RTG, MNT ZZ9000) and their device nodes
+provide  rtgdev
+file     /usr/local/bin/rtgls
+file     /usr/local/include/amix/rtgdev.h devel
+file     /usr/local/lib/pkgconfig/rtgdev.pc devel

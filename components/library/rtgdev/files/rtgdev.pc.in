@@ -1,0 +1,7 @@
+prefix=@PREFIX@
+includedir=${prefix}/include
+
+Name: rtgdev
+Description: the RTG boards of this Amiga (Z3660 RTG, MNT ZZ9000) and their device nodes, header only
+Version: @VERSION@
+Cflags: -I${includedir}
