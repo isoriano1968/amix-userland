@@ -1,10 +1,11 @@
 #!/bin/sh
-# stage.sh DIR [base|z3660|amixuae|amixq3] -- the apps as the install.sh
+# stage.sh DIR [base|z3660|amixuae|amixnext|amixq3] -- the apps as the install.sh
 # scripts place them on the box, under DIR, for one IPS package:
 #   base     desktop/cde-apps: the AMIX control and subpanel, System
 #            Monitor, Display, Printers, Software Center
 #   z3660    desktop/cde-z3660: the Z3660 window (ztopcde) and AmixCast
 #   amixuae  desktop/cde-amixuae: the Amiga emulator's window (amixuae)
+#   amixnext desktop/cde-amixnext: the NeXT emulator's window (amixnext)
 #   amixq3   desktop/cde-amixq3: Quake III / RtCW (amixq3)
 # Each app brings its own control for the AMIX subpanel (<app>.fp), its
 # action, icons and Application Manager entry.  The core 1 packages put
@@ -16,14 +17,14 @@
 # runs (no edit of the system's Xsetup).
 set -e
 cd "$(dirname "$0")"
-D=${1:?usage: stage.sh DIR [base|z3660|amixuae|amixq3]}
+D=${1:?usage: stage.sh DIR [base|z3660|amixuae|amixnext|amixq3]}
 WHAT=${2:-base}
 B=$D/opt/amix/bin
 case $WHAT in
 base)	C=$D/etc/dt/appconfig ;;
-z3660|amixuae|amixq3)
+z3660|amixuae|amixnext|amixq3)
 	C=$D/etc/dt/appconfig-hw/z3660-core1 ;;
-*)	echo "stage.sh: $WHAT: base, z3660, amixuae or amixq3" >&2; exit 2 ;;
+*)	echo "stage.sh: $WHAT: base, z3660, amixuae, amixnext or amixq3" >&2; exit 2 ;;
 esac
 T=$C/types/C
 I=$C/icons/C
@@ -88,6 +89,10 @@ amixuae)
 	cp amixuae/amixuae.dt amixuae/amixuae.fp $T/
 	cp amixuae/icons/*.pm $I/		# AmixUAE and the types AmigaADF, AmigaHDF, AmigaROM
 	entry AmixUAE
+	;;
+amixnext)
+	app amixnext amixnext.dt AmixNeXT NeXTDisk NeXTROM
+	entry AmixNeXT
 	;;
 amixq3)
 	app amixq3 amixq3.dt AmixQ3

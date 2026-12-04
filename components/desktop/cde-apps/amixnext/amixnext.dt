@@ -1,0 +1,74 @@
+#
+# amixnext.dt -- NeXT: the NeXT emulator on the Z3660's ARM core 1
+# (emulators/c1next), its front end, and the NeXT's files in the File
+# Manager.  Installed in /etc/dt/appconfig-hw/z3660-core1/types/C.
+#
+#   NeXT (AmixNeXT)     the front end; files dropped on it or given to it
+#                       go into its fields (a ROM into ROM, disk images into
+#                       the SCSI disks, .iso into the CD-ROM), and a disk
+#                       starts the NeXT
+#   disk images         .dd: their own icon, Open = boot it
+#   NeXT ROMs           Rev_*.BIN: Open = take it as the ROM, no start
+#
+ACTION AmixNeXT
+{
+	LABEL		NeXT
+	TYPE		COMMAND
+	WINDOW_TYPE	NO_STDIO
+	EXEC_STRING	/opt/amix/bin/amixnext %Args%
+	ICON		AmixNeXT
+	DESCRIPTION	A NeXTcube or NeXTstation on the Z3660's second ARM \
+			core (Previous): your ROM, your NeXTSTEP or OPENSTEP \
+			disk, picture in the RTG overlay, sound on HDMI.  Drop \
+			disk images on it to boot them.
+}
+
+# --- disk images --------------------------------------------------------------
+
+DATA_ATTRIBUTES NeXTDisk
+{
+	ACTIONS		Open,AmixNeXT
+	ICON		NeXTDisk
+	DESCRIPTION	A NeXT disk image.  Open boots it in the NeXT \
+			emulator (core 1).
+}
+
+DATA_CRITERIA NeXTDisk1
+{
+	DATA_ATTRIBUTES_NAME	NeXTDisk
+	MODE			f
+	NAME_PATTERN		*.[dD][dD]
+}
+
+ACTION Open
+{
+	ARG_TYPE	NeXTDisk
+	TYPE		MAP
+	MAP_ACTION	AmixNeXT
+	LABEL		Boot in the NeXT
+}
+
+# --- ROMs -----------------------------------------------------------------------
+
+DATA_ATTRIBUTES NeXTROM
+{
+	ACTIONS		Open,AmixNeXT
+	ICON		NeXTROM
+	DESCRIPTION	A NeXT ROM.  Open puts it into the NeXT emulator \
+			as its ROM.
+}
+
+DATA_CRITERIA NeXTROM1
+{
+	DATA_ATTRIBUTES_NAME	NeXTROM
+	MODE			f
+	NAME_PATTERN		Rev_*.[bB][iI][nN]
+}
+
+ACTION Open
+{
+	ARG_TYPE	NeXTROM
+	TYPE		MAP
+	MAP_ACTION	AmixNeXT
+	LABEL		Use as the NeXT's ROM
+}

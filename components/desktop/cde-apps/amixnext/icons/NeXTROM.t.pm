@@ -1,0 +1,23 @@
+/* XPM */
+static char * NeXTROM_t[] = {
+"16 16 4 1",
+". c None",
+"K c #111111",
+"c c #2A2F3A",
+"p c #C9A64A",
+"................",
+"................",
+"...KKKKKKKKK....",
+"pppKcccccccKppp.",
+"...KcccccccK....",
+"pppKcccccccKppp.",
+"...KcccccccK....",
+"pppKcccccccKppp.",
+"...KcccccccK....",
+"pppKcccccccKppp.",
+"...KcccccccK....",
+"pppKcccccccKppp.",
+"...KKKKKKKKK....",
+"................",
+"................",
+"................"};

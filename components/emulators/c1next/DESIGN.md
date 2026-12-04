@@ -70,6 +70,29 @@ NeXTstation, 68030+MMU at 83%. OPENSTEP 4.2 needs a 68040, so it runs at
 about a third of real speed; NeXTSTEP 3.3 on a 68030 cube is close to real
 time.
 
+## Results
+
+| where | what | result |
+|---|---|---|
+| qemu-system-arm Zynq on oi-x7 (2026-12-04) | real core 1 ELF, NeXTstation Color 32 MB, v66 ROM, OPENSTEP 4.2 2gb.dd as `SD:/next/os42.dd` through C1BK (fakenext.py as core 0) | boots to the OPENSTEP login window in under 10 min; 11-15% under TCG (qemu's speed, not the board's) |
+| A3000 + Z3660, core 1 at 866 MHz (2026-12-04) | c1next from /tmp, NeXTstation Color 32 MB, v66 ROM, no disk | ROM self-test and boot sequence run; 24-25% of a 25 MHz NeXTstation, about 22 frames a second, 2 sound gaps in 90 s |
+
+On the board OPENSTEP waits for its disk: the box's own disk is too small
+for the 2 GB image (AMIX:/), and the SD path needs the Z3660 firmware with
+core1_blk.c on the card.
+
+First board run: c1next wrote one `[System]` block per key, Previous'
+cfgopts.c reads only the first block, so the NeXT came up as a 68030 with
+the 68040 ROM and halted. c1next now puts every key into its section's
+first block.
+
+## Front end
+
+desktop/cde-amixnext (`cde-apps/amixnext`): machine, memory, ROM, SCSI disks
+0 and 1 and a CD-ROM (`SD:` names are on the SD card), Start, Stop, Reset,
+Power key; a window under the overlay takes keys (X keysyms to USB HID
+usages) and the mouse, as amixuae does for c1uae.
+
 ## Testing on the PC
 
 `files/qemu/run.sh` runs the real core 1 ELF in qemu-system-arm's

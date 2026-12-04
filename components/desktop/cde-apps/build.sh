@@ -17,7 +17,7 @@ m68k-elf-gcc -O2 $CPU -I"${AMIX_SYSROOT:-$HOME/opt/m68k-amix-sysroot}/usr/x11r6/
 	-c ../../x11/x11r6.3/files/xtinherit.c -o $XTI/xtinherit.o
 m68k-elf-ar rcs $XTI/libXtInherit.a $XTI/xtinherit.o
 rm -f $XTI/xtinherit.o
-for app in ${*:-amixcast ztopcde amixsysmon amixdisplay amixuae amixprinters amixq3 amixsoftware}; do
+for app in ${*:-amixcast ztopcde amixsysmon amixdisplay amixuae amixnext amixprinters amixq3 amixsoftware}; do
 	if [ $app = amixcast ]; then	# libupnp, Pth and core 1's zzav.h: its own script
 		XTI=$XTI sh amixcast/build-amixcast.sh
 		../../../tools/amix-fix-needed amixcast/amixcast > /dev/null
