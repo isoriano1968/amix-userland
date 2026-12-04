@@ -8,14 +8,14 @@
 # Mesa 18.3's libOSMesa.a for the ARM from x11/mesa-183 (make arm).
 # Test on the PC first: core1's tests/qemu (run.sh, sndorphan.py).
 COMPONENT_NAME    = z3660-core-amix
-COMPONENT_VERSION = 1.5
+COMPONENT_VERSION = 1.6
 COMPONENT_ARCHIVE = ffmpeg-4.4.8.tar.xz
 COMPONENT_URL     = https://ffmpeg.org/releases/$(COMPONENT_ARCHIVE)
 COMPONENT_SHA256  = c73848c4ae283d9eaee7be3b276affbc3543380483555500d0dd2c9b7e1c39c3
-GATE_COMMIT       = a19bb872bb0f281043ab57ce855712e1ac705471
+GATE_COMMIT       = 89ff5b9ba61003dd7f76f7fc654906b9a17755c1
 GATE_ARCHIVE      = amix-gate-$(GATE_COMMIT).tar.gz
 GATE_URL          = https://github.com/isoriano1968/amix-gate/archive/$(GATE_COMMIT).tar.gz
-GATE_SHA256       = f19369af8adb6eecb40758eeaeb8d640a364b7d2a956dc8766727fcb5dd1b17a
+GATE_SHA256       = 941be6c95d018b054b63279b70f90eaba4a613bc4e8ca626a720222c98ddf153
 OSSL_ARCHIVE      = openssl-3.5.4.tar.gz
 OSSL_URL          = https://github.com/openssl/openssl/releases/download/openssl-3.5.4/$(OSSL_ARCHIVE)
 OSSL_SHA256       = 967311f84955316969bdb1d8d4b983718ef42338639c621ec4c34fddef355e99
@@ -70,9 +70,11 @@ stage:
 	chmod 644 $(STAGE_DIR)/root/z3660ARMCores/z3660ARM_Core_amix.bin
 	$(manifest_files)
 
-# the image in qemu-system-arm with a sound-only session (needs QEMU_SYSTEM_ARM
-# or ~/opt/qemu): the sound limit and the orphaned server's end
+# the image in qemu-system-arm (needs QEMU_SYSTEM_ARM or ~/opt/qemu): a
+# sound-only session (the sound limit, the orphaned server's end), then an
+# effect session (the Halloween spook and the Christmas demo, their times)
 check:
 	sh $(C1)/tests/qemu/run.sh $(C1)/cores/amix/build/amix.elf $(C1)/tests/qemu/sndorphan.py
+	sh $(C1)/tests/qemu/run.sh $(C1)/cores/amix/build/amix.elf $(C1)/tests/qemu/effect.py
 
 .PHONY: build stage check

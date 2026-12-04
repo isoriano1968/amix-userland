@@ -1,7 +1,7 @@
 # name, version and what building and running it needs
 name     system/z3660-core-amix
-version  1.5
-summary  The amix core for the Z3660's ARM core 1: GL server, H.264 player, zzcrypto, core 1's network
+version  1.6
+summary  The amix core for the Z3660's ARM core 1: GL server, effects, H.264 player, zzcrypto, core 1's network
 # the Z3660 board's core 1: pkg and the installer leave it off a machine
 # without the board (amix-hw)
 hw       z3660-core1
