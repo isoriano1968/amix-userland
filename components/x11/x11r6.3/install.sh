@@ -86,6 +86,10 @@ do
 done
 
 test -f "$DEST/xc/Imakefile" || fail "X11R6.3 extraction is incomplete"
+# the archives keep most files read-only (0444); the recipes write into the
+# tree (xserver-amix's config/cf/host.def), and a non-root tar keeps that
+# mode on illumos and on Linux alike
+chmod -R u+w "$DEST/xc"
 
 echo "Applying the AMIX patches"
 for p in "$REPO_DIR"/patches/*.patch
