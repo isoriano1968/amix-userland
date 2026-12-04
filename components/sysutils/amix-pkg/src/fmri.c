@@ -133,8 +133,15 @@ int
 version_at_least(const char *v, const char *min)
 {
 	struct vparts x, y;
+	int c;
 
 	vsplit(v, &x);
 	vsplit(min, &y);
-	return dotted_cmp(x.rel, x.rl, y.rel, y.rl) >= 0;
+	if ((c = dotted_cmp(x.rel, x.rl, y.rel, y.rl)))
+		return c > 0;
+	/* "18.3.6,2.1-22": a minimum with a branch (the AMIX revision, which
+	 * a rebuild under the same release bumps) wants that revision too */
+	if (y.branch)
+		return dotted_cmp(x.branch ? x.branch : "", x.bl, y.branch, y.bl) >= 0;
+	return 1;
 }

@@ -36,7 +36,17 @@ def read_manifest(path):
             value = value.strip()
             if key == "require":
                 w = value.split()
-                m["require"].append((w[0], w[2] if len(w) == 3 and w[1] == ">=" else None))
+                # "comp", "comp >= VERSION" or "comp >= VERSION rev N": N is
+                # the required component's revision (its git count, which a
+                # rebuild under the same version bumps)
+                if len(w) == 1:
+                    m["require"].append((w[0], None, None))
+                elif len(w) == 3 and w[1] == ">=":
+                    m["require"].append((w[0], w[2], None))
+                elif len(w) == 5 and w[1] == ">=" and w[3] == "rev" and re.match(r"\d+(\.\d+)*$", w[4]):
+                    m["require"].append((w[0], w[2], w[4]))
+                else:
+                    raise SystemExit("%s:%d: require takes a component, >= VERSION, rev N: %s" % (path, n, line))
             elif key == "file":
                 w = value.split()
                 m["file"][w[0]] = "devel" in w[1:]
@@ -75,6 +85,16 @@ def ips_version(v):
             letter = rest[0].lower()
             out.append(str(ord(letter) - ord("a") + 1) if letter.isalpha() else "0")
     return ".".join(out)
+
+
+def require_fmri(comp, minv, minrev):
+    """x11/mesa-183, 18.3.6, 22 -> x11/mesa-183@18.3.6,2.1-22: with a revision,
+    the release and the branch, as the package's own pkg.fmri spells them"""
+    if not minv:
+        return comp
+    if not minrev:
+        return "%s@%s" % (comp, ips_version(minv))
+    return "%s@%s,%s-%s" % (comp, ips_version(minv), BUILD_RELEASE, minrev)
 
 
 def revision(comp_dir):
@@ -171,8 +191,8 @@ def generate(comp_dir, contents=None, rev=None):
     lic = os.path.splitext(mans[0])[0] + ".license"
     if os.path.exists(os.path.join(comp_dir, lic)):
         lines.append("license %s license=%s" % (lic, name))
-    for comp, minv in m["require"]:
-        lines.append("depend type=require fmri=%s%s" % (comp, "@" + ips_version(minv) if minv else ""))
+    for comp, minv, minrev in m["require"]:
+        lines.append("depend type=require fmri=%s" % require_fmri(comp, minv, minrev))
 
     stock = stock_dirs(contents)
     seen_ino = {}

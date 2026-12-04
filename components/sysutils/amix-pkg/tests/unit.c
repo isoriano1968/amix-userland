@@ -110,6 +110,12 @@ versions(void)
 	CHECK(version_at_least("1.0,2.1-1", "1"));
 	CHECK(!version_at_least("0.9,2.1-1", "1"));
 	CHECK(version_at_least("6.3,2.1-14", "6.3"));
+	CHECK(version_at_least("18.3.6,2.1-22", "18.3.6,2.1-22"));
+	CHECK(version_at_least("18.3.6,2.1-22.1:20261204T2", "18.3.6,2.1-22"));
+	CHECK(version_at_least("18.3.6,2.1-23", "18.3.6,2.1-22"));
+	CHECK(!version_at_least("18.3.6,2.1-21:20261204T2", "18.3.6,2.1-22"));
+	CHECK(version_at_least("18.4,2.1-1", "18.3.6,2.1-22"));
+	CHECK(!version_at_least("18.3.5,2.1-30", "18.3.6,2.1-22"));
 	CHECK(fmri_parse("pkg://amix/demo/hello@1.1,2.1-2:20261115T112620Z", &f) == 0);
 	CHECK(!strcmp(f.publisher, "amix") && !strcmp(f.stem, "demo/hello") &&
 	    !strcmp(f.version, "1.1,2.1-2:20261115T112620Z"));

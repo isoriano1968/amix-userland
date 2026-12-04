@@ -11,8 +11,9 @@ hw       z3660-core1
 cpu      68060
 require  x11/x11r6.3
 require  audio/libmikmod
-# libzzgl with zzgl_effect_run and zzgl_effect_image
-require  x11/mesa-183
+# libzzgl with zzgl_effect_run and zzgl_effect_image: amix-gate 89ff5b9,
+# mesa-183 rev 22 (a rebuild under the same 18.3.6)
+require  x11/mesa-183 >= 18.3.6 rev 22
 # ztop and armbench (/root/z3660ARMCores): the core 1 program's loader
 require  sysutils/z3660-tools >= 3
 # the picture: the amix core's effect ZFX_XMAS (xmas.sh loads the image when

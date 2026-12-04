@@ -7,7 +7,7 @@ server or read from a folder. The plan is in
 formats in [IPS-CLIENT-DESIGN.md](../../../doc/plans/IPS-CLIENT-DESIGN.md).
 
 Version 0.5: the read side, the write side, several origins, search and the CPU check;
-0.5.7 adds `pkg adopt`.
+0.5.7 adds `pkg adopt`; 0.5.9 honours a require's revision (`@18.3.6,2.1-22`).
 
     pkg set-publisher -O http://192.168.0.10/amix amix   # or file:///path, or a folder
     pkg set-publisher -g URL       # a mirror more; -G URL (or '*') removes one (all)

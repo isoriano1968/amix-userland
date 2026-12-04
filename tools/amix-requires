@@ -5,9 +5,12 @@ A manifest is NAME.manifest in the component.  Lines:
   name     area/component     as its place under components/
   version  1.2.3
   summary  one line
-  require  area/component [>= VERSION]
+  require  area/component [>= VERSION [rev N]]
                               another component, which must have a manifest
-                              (and at least that version, when one is given)
+                              (and at least that version, when one is given;
+                              rev N: and at least its revision N, the git
+                              count amix-p5m publishes, for a rebuild under
+                              the same version, as x11/mesa-183's libzzgl)
   build    area/component [>= VERSION]
                               the same, but only to build this one (a tool of
                               the build machine): not a requirement on AMIX,
@@ -43,7 +46,7 @@ def vkey(v):
 
 
 def read(path):
-    m = {"require": [], "provide": [], "file": [], "minver": {}}
+    m = {"require": [], "provide": [], "file": [], "minver": {}, "minrev": {}}
     for n, line in enumerate(open(path), 1):
         line = line.strip()
         if not line or line.startswith("#"):
@@ -54,8 +57,13 @@ def read(path):
             w = value.split()
             if len(w) == 3 and w[1] == ">=":
                 m["minver"][w[0]] = w[2]
+            elif (len(w) == 5 and w[1] == ">=" and w[3] == "rev" and key == "require" and
+                  all(x.isdigit() for x in w[4].split("."))):
+                m["minver"][w[0]] = w[2]
+                m["minrev"][w[0]] = w[4]
             elif len(w) != 1:
-                sys.exit("%s:%d: require/build takes a component and an optional >= VERSION: %s" % (path, n, line))
+                sys.exit("%s:%d: require takes a component and an optional >= VERSION [rev N] "
+                         "(build: >= VERSION): %s" % (path, n, line))
             m["require"].append(w[0])
         elif key == "file":
             w = value.split()
@@ -122,6 +130,16 @@ def manifest(comp):
     return m
 
 
+def revision(comp):
+    """the component's git count, as amix-p5m publishes it; None outside git"""
+    try:
+        return subprocess.check_output(["git", "-C", ROOT, "rev-list", "--count", "HEAD", "--",
+                                        os.path.join("components", comp)],
+                                       universal_newlines=True, stderr=subprocess.DEVNULL).strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def present(pkg):
     tool = os.path.join(ROOT, "tools", "amix-pkg-config")
     return subprocess.call([tool, "--exists", pkg], stderr=subprocess.DEVNULL) == 0
@@ -143,6 +161,11 @@ def walk(comp, path, order, bad):
             rm = manifest(r)
             if rm is not None and vkey(rm.get("version", "0")) < vkey(want):
                 bad.append("%s needs %s >= %s, the component is %s" % (comp, r, want, rm.get("version")))
+            rev = m["minrev"].get(r)
+            have = revision(r) if rev and rm is not None and vkey(rm.get("version", "0")) == vkey(want) else None
+            if have is not None and vkey(have) < vkey(rev):
+                bad.append("%s needs %s >= %s rev %s, the component is at rev %s (commit it)"
+                           % (comp, r, want, rev, have))
         walk(r, path + [comp], order, bad)
     order.append(comp)
     if not path:
@@ -179,4 +202,5 @@ def main():
     return 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())

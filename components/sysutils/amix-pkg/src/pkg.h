@@ -119,7 +119,8 @@ void fmri_free(struct fmri *f);
 int version_cmp(const char *a, const char *b);
 /* the version without the timestamp, for display */
 char *version_short(const char *v);
-/* does version v satisfy the minimum "1" or "1.2" (release prefix compare) */
+/* does version v satisfy the minimum "1", "1.2" (release compare) or
+ * "18.3.6,2.1-22" (that release, then at least that branch) */
 int version_at_least(const char *v, const char *min);
 
 /* --- fetch.c ------------------------------------------------------------- */
