@@ -12,8 +12,10 @@ hw       z3660-core1
 require  library/zlib
 # libamixc99.so.1 (gcc 14's specs make objects that call C99 functions NEED it)
 require  library/amixc99 >= 2
+# <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
+require  library/rtgdev
 file     /root/z3660ARMCores/z3660ARM_Core_uae.bin
-file     /opt/amix/bin/c1uae
+file     /opt/amix/bin/c1uae mode=4755 owner=root group=sys
 file     /opt/uae/bench/c1bench.adf
 file     /opt/uae/bench/coremark.060
 file     /opt/uae/bench/coremark.000

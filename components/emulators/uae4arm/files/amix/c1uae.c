@@ -3,7 +3,7 @@
  * z3660ARM_Core_uae.bin (through armbench), hands it the Kickstart and the
  * disk images, puts the picture into the RTG overlay, starts the board's
  * HDMI sound, passes input on and writes changed disk blocks back.  The
- * only part of the emulator that touches /dev/zz9000 (root): the CDE front
+ * only part of the emulator that touches /dev/z3660rtg (root): the CDE front
  * end (amixuae) runs it and talks to it through its standard input.
  *
  *   c1uae [options]
@@ -58,6 +58,7 @@
 #include <sys/time.h>
 #include "bench.h"
 #include "c1uae_board.h"
+#include <amix/rtgdev.h>
 
 extern int munmap();
 extern int select();                    /* AMIX: in sys/time.h only for some */
@@ -456,8 +457,8 @@ int main(int argc, char **argv)
     long volume = 256;
     char text[C1UA_TEXT_LEN], *t;
     double last_status = 0;
-    unsigned long last_frames = 0;
-    int ret = 0, still = 0;
+    unsigned long last_frames = 0, last_hb = ~0UL;
+    int ret = 0, still = 0, dead = 0, in_dead = 0;
 
     ovl_x = ovl_y = -1;
     for (i = 1; i < argc; i++) {
@@ -482,8 +483,8 @@ int main(int argc, char **argv)
     }
     if (!kick || (!df[0] && !hdf))
         usage();
-    if ((fd = open("/dev/zz9000", O_RDWR)) < 0 || ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0) {
-        perror("c1uae: /dev/zz9000");
+    if ((fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0)) < 0 || ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0) {
+        rtgdev_perror("c1uae", RTGDEV_Z3660);
         return 1;
     }
     ctl = (volatile unsigned long *)map(HB_CTL_OFF, PAGE);
@@ -617,18 +618,31 @@ int main(int argc, char **argv)
     signal(SIGHUP, on_signal);
     signal(SIGPIPE, SIG_IGN);
     ua[C1UA_W_CMD] = C1UA_CMD_START;
+    /*
+     * The loop: the front end's lines, port 2, and once a second (whatever
+     * arrives on stdin: a stream of mouse lines must not starve it) the
+     * status line, the core's log, the dirty disk blocks and the checks for
+     * a stuck or dead core.  select() errors are reported once and the loop
+     * then sleeps instead of spinning (a closed stdin: EBADF at once).
+     */
     for (;;) {
         fd_set rs;
         struct timeval tv;
         char buf[256];
+        int n;
 
         if (got_signal)
             break;
         FD_ZERO(&rs);
-        FD_SET(0, &rs);
+        if (!in_dead)
+            FD_SET(0, &rs);
         tv.tv_sec = 0;
         tv.tv_usec = custom_regs ? 20000 : 200000;   /* port 2: 50 reads a second */
-        if (select(1, &rs, NULL, NULL, &tv) > 0) {
+        n = select(in_dead ? 0 : 1, &rs, NULL, NULL, &tv);
+        if (n < 0 && errno != EINTR) {
+            fprintf(stderr, "c1uae: select on the front end's pipe: %s; no more input\n", strerror(errno));
+            in_dead = 1;
+        } else if (n > 0 && FD_ISSET(0, &rs)) {
             if (!fgets(buf, sizeof(buf), stdin) || line(buf))
                 break;
         }
@@ -640,22 +654,37 @@ int main(int argc, char **argv)
                 event((unsigned long)C1UA_EV_JOY << 24 | (b & 0xFFFF));
             }
         }
-        if (FD_ISSET(0, &rs))
-            continue;
         if (now() - last_status >= 1.0) {     /* a few reads a second at most */
-            unsigned long st = ua[C1UA_W_STATE];
+            unsigned long st = ua[C1UA_W_STATE], hb = ctl[W_HEARTBEAT];
 
             last_status = now();
             printf("status %lu %lu %lu %lu %lu\n", ua[C1UA_W_FRAMES], ua[C1UA_W_FRAME_US_AVG],
                    ua[C1UA_W_UNDERRUNS], ua[C1UA_W_DIRTY], st);
             fflush(stdout);
             show_log();
-            if (st == C1UA_FAILED) {
+            if (st == C1UA_FAILED || ctl[W_FAULT]) {
                 fprintf(stderr, "c1uae: core 1 failed (err %lu, fault %lu at pc %08lx addr %08lx)\n",
                         ua[C1UA_W_ERR], ctl[W_FAULT], ctl[W_FAULT_PC], ctl[W_FAULT_ADDR]);
+                show_sample_to(stderr);
                 ret = 1;
                 break;
             }
+            /* the core's own heartbeat (once a second from its run loop)
+               stopped for 10 s: a frame that never ends, a fault it could
+               not report, a lost core; said once, with the sample (the
+               emulator may still come back: Stop ends it) */
+            if (hb == last_hb && !paused) {
+                if (++dead == 10) {
+                    printf("hang %lu\n", ua[C1UA_W_FRAMES]);
+                    fflush(stdout);
+                    fprintf(stderr, "c1uae: core 1 does not answer: heartbeat %lu still for 10 s (state %lu, "
+                            "frame %lu, 68k pc %08lx, stage %lu)\n", hb, st, ua[C1UA_W_FRAMES], ua[C1UA_W_PC],
+                            ctl[W_STAGE]);
+                    show_sample_to(stderr);
+                }
+            } else
+                dead = 0;
+            last_hb = hb;
             /* no frame for 10 s while running: say where core 1 is, once
                (amixuae shows it and keeps it in its log; a power cycle loses it) */
             if (st == C1UA_RUNNING && !paused && ua[C1UA_W_FRAMES] == last_frames) {

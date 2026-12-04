@@ -2,7 +2,7 @@
  * c1uae_board.h -- z3660ARM_Core_uae: what core 1 and AMIX (c1uae, the
  * front end's helper) share in the Z3660's board memory.  Offsets are from
  * the start of board memory: the ARM sees them at 0x18000000 + offset, the
- * 68k through /dev/zz9000 (mmap offset = board offset - 2 MB).  Words are
+ * 68k through /dev/z3660rtg (mmap offset = board offset - 2 MB).  Words are
  * big-endian (the 68k's order); the ARM swaps.
  *
  * The image runs alone on core 1 (not in the combined amix core), so it
