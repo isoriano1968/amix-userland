@@ -31,7 +31,7 @@
 #include <amixstat.h>
 
 #define NHIST   60              /* samples in a graph: one a second */
-#define ZTOP    "/usr/amiga/bin/ztop"
+#define ZTOP    "/opt/amix/bin/ztop"
 
 enum { TAB_PROCS = 1, TAB_RES, TAB_FS, TAB_Z3660 };
 enum { SORT_CPU, SORT_MEM, SORT_PID, SORT_NAME };

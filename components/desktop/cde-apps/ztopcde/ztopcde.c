@@ -22,7 +22,7 @@
 
 #define CORES_DIR   "/root/z3660ARMCores"
 #define ARMBENCH    CORES_DIR "/armbench"
-#define ZTOP        "/usr/amiga/bin/ztop"
+#define ZTOP        "/opt/amix/bin/ztop"
 #define PREFIX      "z3660ARM_Core_"
 
 static XtAppContext app;

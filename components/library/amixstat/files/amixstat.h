@@ -81,7 +81,7 @@ struct ast_if {
 
 /* The Z3660's ARM core 1 and its own network (amix-gate core1: the amix
    core fetches video streams itself over lwIP, beside AMIX's zen0).  Read
-   from board memory through /dev/zz9000, so it needs a ZZ9K_MAP_BOARD
+   from board memory through the Z3660 RTG node (rtgdev), so it needs a ZZ9K_MAP_BOARD
    kernel; core 1 writes the counters, they wrap. */
 struct ast_c1net {
     int rings;                  /* the firmware gives core 1 its frames */

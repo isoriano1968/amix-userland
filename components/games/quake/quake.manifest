@@ -10,5 +10,7 @@ hw       z3660-core1
 require  x11/mesa-183
 require  x11/x11r6.3
 require  library/lib060
+# ztop and armbench (/root/z3660ARMCores): the core 1 program's loader
+require  sysutils/z3660-tools >= 3
 file     /opt/quake/glquake.sh
 file     /opt/quake/glquake.zzgl

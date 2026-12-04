@@ -18,6 +18,8 @@ require  library/libupnp
 require  library/pth
 # <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
 require  library/rtgdev
+# ztop and armbench (/root/z3660ARMCores): the core 1 program's loader
+require  sysutils/z3660-tools >= 3
 file     /etc/dt/appconfig-hw/z3660-core1/appmanager/C/Desktop_Apps/AmixCast
 file     /etc/dt/appconfig-hw/z3660-core1/appmanager/C/Desktop_Apps/ZtopCDE
 file     /etc/dt/appconfig-hw/z3660-core1/icons/C/AmixCast.l.pm

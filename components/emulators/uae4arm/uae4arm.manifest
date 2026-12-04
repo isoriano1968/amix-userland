@@ -14,6 +14,8 @@ require  library/zlib
 require  library/amixc99 >= 2
 # <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
 require  library/rtgdev
+# ztop and armbench (/root/z3660ARMCores): the core 1 program's loader
+require  sysutils/z3660-tools >= 3
 file     /root/z3660ARMCores/z3660ARM_Core_uae.bin
 file     /opt/amix/bin/c1uae mode=4755 owner=root group=sys
 file     /opt/uae/bench/c1bench.adf

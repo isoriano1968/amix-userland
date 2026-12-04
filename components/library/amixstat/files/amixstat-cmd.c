@@ -57,7 +57,7 @@ int main(int argc, char **argv)
         struct ast_c1net n;
 
         if (ast_c1net(&n) < 0)
-            printf("core1 net: board memory not readable (/dev/zz9000)\n");
+            printf("core1 net: board memory not readable (no Z3660 RTG node, rtgdev)\n");
         else if (!n.rings)
             printf("core1 net: the firmware has no rings for core 1\n");
         else if (!n.up)

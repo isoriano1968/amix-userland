@@ -8,7 +8,7 @@
 ulimit -d 196608
 ulimit -v 262144
 C=/root/z3660ARMCores
-if /usr/amiga/bin/ztop | grep "ARM core 1" | grep " amix," >/dev/null; then :; else
+if /opt/amix/bin/ztop | grep "ARM core 1" | grep " amix," >/dev/null; then :; else
 	$C/armbench -reload $C/z3660ARM_Core_amix.bin || exit 1
 fi
 cd /opt/ioq3

@@ -266,7 +266,7 @@ int row;
 	int whole, tenth, ok = 0;
 	FILE *fp;
 
-	if ((fp = popen("/usr/amiga/bin/ztop 2>/dev/null | grep \"ARM core 1\"", "r")) == NULL)
+	if ((fp = popen("/opt/amix/bin/ztop 2>/dev/null | grep \"ARM core 1\"", "r")) == NULL)
 		return 0;
 	if (fgets(line, sizeof line, fp) != NULL) {
 		trim_newline(line);

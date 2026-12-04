@@ -95,4 +95,8 @@ amixq3)
 	;;
 esac
 
+# the programs and launchers (amixcast.sh is a script from git, mode 644 in
+# a fresh clone): executable, as the manifests' files take the stage's mode
+chmod 755 $B/*
+[ ! -f $D/opt/vplay/amixcast ] || chmod 755 $D/opt/vplay/amixcast
 chmod -R u+w,go-w,go+rX $D
