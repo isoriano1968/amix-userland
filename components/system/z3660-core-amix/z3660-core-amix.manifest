@@ -1,0 +1,11 @@
+# name, version and what building and running it needs
+name     system/z3660-core-amix
+version  1.5
+summary  The amix core for the Z3660's ARM core 1: GL server, H.264 player, zzcrypto, core 1's network
+# the Z3660 board's core 1: pkg and the installer leave it off a machine
+# without the board (amix-hw)
+hw       z3660-core1
+# armbench (/root/z3660ARMCores) loads it; S98z3660core at boot
+require  sysutils/z3660-tools >= 3
+build    x11/mesa-183
+file     /root/z3660ARMCores/z3660ARM_Core_amix.bin

@@ -1,0 +1,3 @@
+# the pinned archives (fetched by the Makefile)
+*.tar.gz
+*.tar.xz
