@@ -1,0 +1,30 @@
+# name, version and what building and running it needs
+name     demos/xmas
+version  1
+summary  AMIX Christmas demo on core 1: snow, copper bars, AMIX banner, 3D tree, carols on HDMI
+# runs on the Z3660's ARM core 1: pkg and the installer leave it off a
+# machine without the board (amix-hw); its CDE files are in
+# /etc/dt/appconfig-hw/z3660-core1, which the session searches only when
+# amix-hw finds the board
+hw       z3660-core1
+# -m68060 and lib060: core 1 is a Z3660 board, which has a 68060
+cpu      68060
+require  x11/x11r6.3
+require  audio/libmikmod
+require  x11/mesa-183
+# ztop and armbench (/root/z3660ARMCores): the core 1 program's loader
+require  sysutils/z3660-tools >= 3
+# the AMIX subpanel that the control goes into
+require  desktop/cde-apps
+# built into the program: lib060's archives
+build    library/lib060
+file     /opt/xmas/xmas
+file     /opt/xmas/xmas.sh
+file     /opt/xmas/xmas.mod
+file     /opt/xmas/amix.tga
+file     /etc/dt/appconfig-hw/z3660-core1/appmanager/C/Desktop_Apps/Xmas
+file     /etc/dt/appconfig-hw/z3660-core1/icons/C/Xmas.l.pm
+file     /etc/dt/appconfig-hw/z3660-core1/icons/C/Xmas.m.pm
+file     /etc/dt/appconfig-hw/z3660-core1/icons/C/Xmas.t.pm
+file     /etc/dt/appconfig-hw/z3660-core1/types/C/xmas.dt
+file     /etc/dt/appconfig-hw/z3660-core1/types/C/xmas.fp

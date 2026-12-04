@@ -1,0 +1,17 @@
+#
+# xmas.dt -- the AMIX Christmas demo (demos/xmas) on the Z3660's ARM core 1.
+# Installed in /etc/dt/appconfig-hw/z3660-core1/types/C.
+#
+ACTION Xmas
+{
+	LABEL		Christmas Demo
+	TYPE		COMMAND
+	WINDOW_TYPE	NO_STDIO
+	EXEC_STRING	/opt/xmas/xmas.sh
+	ICON		Xmas
+	DESCRIPTION	A Christmas demo for AMIX: snow, copper bars, \
+			the AMIX banner, a 3D tree and a sine scroller, \
+			drawn by the Z3660's second ARM core, carols on \
+			HDMI (Paula without the board's sound).  Esc, q \
+			or a mouse click quits.
+}
