@@ -14,7 +14,7 @@ HDR      = src/pkg.h
 # <amix/rtgdev.h> from the tree (hw.c): a header, no package dependency
 RTGDEV_INC = ../../library/rtgdev/files
 HOSTCC  ?= cc
-HOSTFLAGS = -O2 -g -Wall -Wextra -std=c99 -D_POSIX_C_SOURCE=200809L -DPKG_TESTING -Isrc -I$(RTGDEV_INC)
+HOSTFLAGS = -O2 -g -Wall -Wextra -std=c99 -D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 -DPKG_TESTING -Isrc -I$(RTGDEV_INC)
 
 build: $(BUILD_DIR)/pkg $(BUILD_DIR)/amix-hw
 

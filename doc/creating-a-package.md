@@ -90,6 +90,10 @@ provide  foo
 
 `name` is the component's place under `components/`. A `require` is another
 component. A `provide` is a pkg-config name the component installs.
+A `device /dev/NODE c|b MAJOR MINOR owner=.. group=.. mode=..` line is a
+device node `pkg` makes (mknod) on install and removes with the package: a
+kernel driver's node, delivered by the package of its kit or profile
+(`system/kernel-a3000-z3660-528m`: `/dev/z3660rtg`).
 
 **Take the requirements from the upstream build files,** `configure.ac`,
 `CMakeLists.txt` or `meson.build`, then compare with `readelf -d` of what you built.

@@ -42,6 +42,15 @@ def read_manifest(path):
                 m["file"][w[0]] = "devel" in w[1:]
                 # mode=4755 owner=root group=sys: setuid helpers and the like
                 m.setdefault("attrs", {})[w[0]] = dict(x.split("=", 1) for x in w[1:] if "=" in x)
+            elif key == "device":
+                # device /dev/NODE c|b MAJOR MINOR owner=.. group=.. mode=..: a
+                # device node pkg makes (mknod) and removes; not in the stage
+                w = value.split()
+                if len(w) < 4 or w[1] not in ("c", "b") or not (w[2].isdigit() and w[3].isdigit()):
+                    raise SystemExit("%s:%d: device takes PATH c|b MAJOR MINOR [owner= group= mode=]"
+                                     % (path, n))
+                at = dict(x.split("=", 1) for x in w[4:] if "=" in x)
+                m.setdefault("device", []).append((w[0], w[1], w[2], w[3], at))
             elif key in ("name", "version", "summary", "cpu", "hw", "host", "source-only"):
                 m[key] = value or "yes"
             elif key == "uses":
@@ -210,6 +219,10 @@ def generate(comp_dir, contents=None, rev=None):
                 body.append("file %s path=%s owner=%s group=%s mode=%s%s%s"
                             % (q(p), q(p), at.get("owner", "root"), at.get("group", "bin"),
                                at.get("mode", mode), extra, facet))
+    for dpath, dtype, dmaj, dmin, at in m.get("device", []):
+        body.append("device path=%s devtype=%s major=%s minor=%s owner=%s group=%s mode=%s"
+                    % (q(dpath.lstrip("/")), dtype, dmaj, dmin, at.get("owner", "root"),
+                       at.get("group", "sys"), at.get("mode", "0600")))
     if m["file"]:
         listed = set(m["file"])
         # a listed directory of the stage covers everything under it

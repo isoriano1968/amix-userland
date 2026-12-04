@@ -1004,6 +1004,24 @@ adopt_check(const struct image *im, const struct action *a, int *attrs, char *wh
 			r = ADOPT_DIFFER;
 		} else
 			r = ADOPT_SAME;
+	} else if (!strcmp(a->type, "device")) {
+		mode_t ty;
+		dev_t dv;
+
+		if (!device_of(a, &ty, &dv)) {
+			snprintf(why, wl, "the manifest's device is incomplete");
+			r = ADOPT_BLOCKED;
+		} else if (S_ISDIR(st.st_mode)) {
+			snprintf(why, wl, "a directory, should be a device node");
+			r = ADOPT_BLOCKED;
+		} else if ((st.st_mode & S_IFMT) != ty || st.st_rdev != dv) {
+			snprintf(why, wl, "%s, should be the device node %s %s,%s", kind_of(&st),
+			    action_get(a, "devtype"), action_get(a, "major"), action_get(a, "minor"));
+			r = ADOPT_DIFFER;
+		} else {
+			r = ADOPT_SAME;
+			*attrs = attrs_differ(im, a, &st, why, wl);
+		}
 	} else if (!strcmp(a->type, "hardlink")) {
 		struct stat ts;
 		char *tf;
@@ -1310,6 +1328,30 @@ prepare(const struct image *im, struct change *c, struct txn *t,
 					bad = 1;
 				} else
 					txn_op(t, OP_RENAME, tmp, p);
+				free(ft);
+			}
+		} else if (!strcmp(a->type, "device")) {
+			mode_t ty;
+			dev_t dv;
+
+			if (!device_of(a, &ty, &dv)) {
+				warnx("%s: the manifest's device is incomplete", p);
+				bad = 1;
+			} else if (exists && (st.st_mode & S_IFMT) == ty && st.st_rdev == dv) {
+				if (!dry_run)
+					set_attrs(im, full, a);	/* the node is right: attributes */
+			} else if (!dry_run) {
+				char *ft = xasprintf("%s" TMP, full);
+
+				unlink(ft);
+				txn_tmp(t, tmp);
+				if (mknod(ft, ty | 0600, dv) < 0) {
+					warnx("%s: mknod: %s", p, strerror(errno));
+					bad = 1;
+				} else {
+					set_attrs(im, ft, a);
+					txn_op(t, OP_RENAME, tmp, p);
+				}
 				free(ft);
 			}
 		} else if (!strcmp(a->type, "hardlink")) {

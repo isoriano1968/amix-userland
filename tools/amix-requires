@@ -64,6 +64,15 @@ def read(path):
                 sys.exit("%s:%d: file takes a path, an optional devel and mode=/owner=/group=: %s"
                          % (path, n, line))
             m["file"].append(w[0])
+        elif key == "device":
+            # a device node pkg makes and removes (amix-p5m): PATH c|b MAJOR
+            # MINOR, optional owner=/group=/mode=
+            w = value.split()
+            if (len(w) < 4 or not w[0].startswith("/dev/") or w[1] not in ("c", "b") or
+                    not (w[2].isdigit() and w[3].isdigit()) or
+                    any(not x.startswith(("mode=", "owner=", "group=")) for x in w[4:])):
+                sys.exit("%s:%d: device takes /dev/PATH c|b MAJOR MINOR [mode=/owner=/group=]: %s"
+                         % (path, n, line))
         elif key == "provide":
             m[key].append(value)
         elif key in ("name", "version", "summary"):

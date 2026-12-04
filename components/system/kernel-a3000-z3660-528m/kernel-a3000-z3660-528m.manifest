@@ -8,3 +8,6 @@ require  driver/vt040-z3660rtg
 require  driver/paula
 require  driver/random
 file     /etc/amix/kernel/profile.conf
+# the RTG node of the profile's z3660rtg-font kit (cdevsw[55]): made by pkg,
+# root/root 0666 as the Z3660 RTG's node /dev/zz9000 was (io/zz9000 mkdev.sh)
+device   /dev/z3660rtg c 55 0 owner=root group=root mode=0666

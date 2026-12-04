@@ -764,6 +764,17 @@ verify_pkg(const struct installed *in, int quiet)
 			else if ((n = readlink(full, t, sizeof(t) - 1)) < 0 ||
 			    (t[n] = 0, target && strcmp(t, target)))
 				REPORT("points to %s, should be %s", n < 0 ? "?" : t, target ? target : "?");
+		} else if (!strcmp(a->type, "device")) {
+			mode_t ty;
+			dev_t dv;
+
+			if (!device_of(a, &ty, &dv))
+				REPORT("the manifest's device is incomplete");
+			else if ((st.st_mode & S_IFMT) != ty || st.st_rdev != dv)
+				REPORT("not the device node %s %s,%s", action_get(a, "devtype"),
+				    action_get(a, "major"), action_get(a, "minor"));
+			else
+				bad |= check_attrs(p, a, &st, quiet, stem, shown);
 		} else if (!strcmp(a->type, "hardlink")) {
 			const char *target = action_get(a, "target");
 			struct stat ts;

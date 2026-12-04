@@ -3,6 +3,14 @@
 #include <string.h>
 
 #include "pkg.h"
+#ifdef __amix__
+/* SVR4's expanded dev_t: 14 major bits over 18 minor bits (sys/mkdev.h's
+   static makedev clashes with the declaration sys/types.h gives) */
+#define PKG_MAKEDEV(ma, mi)	((dev_t)(((unsigned long)(ma) << 18) | ((unsigned long)(mi) & 0x3ffff)))
+#else
+#include <sys/sysmacros.h>
+#define PKG_MAKEDEV(ma, mi)	makedev((ma), (mi))
+#endif
 
 static int
 is_space(char c)
@@ -222,4 +230,19 @@ content_hash(const struct action *a, const char *kind)
 		if (!strncmp(v, kind, kl) && !strncmp(v + kl, ":sha512t_256:", 13))
 			return v + kl + 13;
 	return NULL;
+}
+
+/* device actions: the node a package makes (amix-p5m's "device" line) */
+
+int
+device_of(const struct action *a, mode_t *type, dev_t *dev)
+{
+	const char *t = action_get(a, "devtype"), *ma = action_get(a, "major"),
+	    *mi = action_get(a, "minor");
+
+	if (strcmp(a->type, "device") || !t || !ma || !mi || (strcmp(t, "c") && strcmp(t, "b")))
+		return 0;
+	*type = !strcmp(t, "c") ? S_IFCHR : S_IFBLK;
+	*dev = PKG_MAKEDEV((unsigned)parse_ull(ma), (unsigned)parse_ull(mi));
+	return 1;
 }
