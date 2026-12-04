@@ -15,8 +15,10 @@
 # programs 68060 only: -m68060, as demos/lamerintro.
 #
 #   make build stage    the programs and launchers in build/stage
-#   make LameCubeSUN    a local build only (sunlogo.h is Sun's logo and stays
-#                       out of git): LameCubeAMIGA42 with a bouncing Sun logo
+#   LameCubeSUN       LameCubeAMIGA42 with a bouncing Sun logo; the logo is
+#                     Sun's and not in the package: the program reads it at
+#                     start from /opt/lamercubeamix/logos/sun.tga (copied by
+#                     hand), else it shows our own SUN lettering
 #   make host           PC preview of LamerCubeAMIX (system GL/GLUT)
 #   make assets         regenerate font.h/logo.h (mkassets.py)
 #
@@ -52,7 +54,7 @@ TGL_FLAGS = -w -Wno-error=implicit-function-declaration -Wno-error=int-conversio
 	-Wno-error=incompatible-pointer-types -I$(TINYGL)/include -DM_PI=3.14159265358979323846 `$(PKG_CONFIG) --cflags xext x11`
 TGL_LIBS  = `$(PKG_CONFIG) --libs xext x11` -L$(SHM_LIBS) -lshmsys
 
-PROGRAMS = LamerCubeAMIX LameCubeAMIGA42
+PROGRAMS = LamerCubeAMIX LameCubeAMIGA42 LameCubeSUN
 
 build:
 	rm -rf $(BUILD_DIR)
@@ -66,6 +68,8 @@ build:
 	$(CC) $(CFLAGS) $(TGL_FLAGS) -c $(TINYGL)/glut/glut.c -o $(BUILD_DIR)/tinygl/glut.o
 	$(CC) $(CFLAGS) $(TGL_FLAGS) -o $(BUILD_DIR)/LameCubeAMIGA42 LameCubeAMIGA42.c $(TGL_OBJS) \
 		$(TGL_LIBS) $(L060) -lm
+	$(CC) $(CFLAGS) $(TGL_FLAGS) -o $(BUILD_DIR)/LameCubeSUN LameCubeSUN.c $(TGL_OBJS) \
+		$(TGL_LIBS) $(L060) -lm
 
 # as on the box: the programs in /opt/lamercubeamix, the launchers in
 # /opt/amix/bin (the modules go beside the programs, they are not part of it)
@@ -76,19 +80,13 @@ stage:
 	m68k-elf-strip $(foreach p,$(PROGRAMS),$(STAGE_DIR)/opt/lamercubeamix/$(p))
 	cp lamercubeamix.sh $(STAGE_DIR)/opt/amix/bin/lamercubeamix
 	cp lamecubeamiga42.sh $(STAGE_DIR)/opt/amix/bin/lamecubeamiga42
+	cp lamecubesun.sh $(STAGE_DIR)/opt/amix/bin/lamecubesun
 	chmod 755 $(STAGE_DIR)/opt/lamercubeamix/* $(STAGE_DIR)/opt/amix/bin/*
 	chmod -R go-w $(STAGE_DIR)
 	tar --format=ustar --numeric-owner --owner=0 --group=0 --mode=go-w -C $(STAGE_DIR) \
 		-cf $(BUILD_DIR)/$(COMPONENT_NAME)-amix.tar opt
 	$(manifest_files)
 	$(CPU_SCAN) -a 060 -r "lib060 and TinyGL's soft3D path (move16) are 68060 code" $(STAGE_DIR)
-
-LameCubeSUN: LameCubeSUN.c sunlogo.h build
-	$(CC) $(CFLAGS) $(TGL_FLAGS) -o $(BUILD_DIR)/LameCubeSUN LameCubeSUN.c $(TGL_OBJS) \
-		$(TGL_LIBS) $(L060) -lm
-
-sunlogo.h: mksunlogo.py
-	python3 -I mksunlogo.py
 
 host: LamerCubeAMIX.c font.h logo.h
 	gcc -O2 -Wall -o LamerCubeAMIX-host LamerCubeAMIX.c -lglut -lGLU -lGL -lm

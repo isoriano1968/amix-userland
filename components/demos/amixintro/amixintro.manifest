@@ -1,7 +1,7 @@
 # name, version and what building and running it needs
 name     demos/amixintro
 version  2
-summary  LamerCube intros: LamerCubeAMIX (Mesa 18 + GLUT) and LameCubeAMIGA42 (TinyGL)
+summary  LamerCube intros: LamerCubeAMIX (Mesa 18 + GLUT), LameCubeAMIGA42 and LameCubeSUN (TinyGL)
 # 68060 only: lib060 (static, 060 code) and TinyGL's soft3D path (move16)
 cpu      68060
 require  x11/x11r6.3
@@ -20,3 +20,5 @@ file     /opt/lamercubeamix/LamerCubeAMIX
 file     /opt/lamercubeamix/LameCubeAMIGA42
 file     /opt/amix/bin/lamercubeamix
 file     /opt/amix/bin/lamecubeamiga42
+file     /opt/lamercubeamix/LameCubeSUN
+file     /opt/amix/bin/lamecubesun

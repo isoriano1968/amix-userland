@@ -16,8 +16,10 @@
  *   lamecubesun [module]         ESC or q quits (and stops the music)
  *
  * The logo needs soft3D (alpha blending); on the 68k renderer it is left out.
- * Its texture, sunlogo.h, is generated from LamerIntroLinux's sun.tga by
- * mksunlogo.py and stays local: the logo is Sun's.
+ * The logo is Sun's, so it is not part of the program or the package: it is
+ * read at start from SUN_LOGO (LamerIntroLinux's sun.tga, an uncompressed
+ * 24/32-bit TGA, copied there by hand) and scaled to a 64x64 texture.
+ * Without it the corner shows our own lettering, SUN in blocks.
  *
  * LAMECUBE_SECONDS=n quits after n seconds and prints the frame rate.
  * Tests: LAMECUBE_STILL=1 stops the cube, LAMECUBE_FACE=0..5 turns one face
@@ -37,8 +39,10 @@
 
 #include "font.h"
 #include "logo.h"
-#include "sunlogo.h"
 
+#define SUN_LOGO "/opt/lamercubeamix/logos/sun.tga"
+#define SUNLOGO_W 64
+#define SUNLOGO_H 64
 #define WIN_W   512
 #define WIN_H   320
 #define NSTARS  150
@@ -435,6 +439,83 @@ static void drawCube(float t)
 #define SUN_EDGE  (8.0f / WIN_W * 3.2f)
 #define SUN_HOP   (16.0f / WIN_H * 2.0f)
 static GLuint texSun;
+static unsigned char sunlogo_data[SUNLOGO_W * SUNLOGO_H * 4];
+
+/* SUN_LOGO, an uncompressed true-colour TGA (type 2, 24 or 32 bits), box
+   filtered to 64x64 RGBA, first row at the bottom (OpenGL's order) */
+static int loadSunLogo(void)
+{
+    FILE *f = fopen(SUN_LOGO, "rb");
+    unsigned char h[18], *row = 0;
+    unsigned long *acc = 0;
+    int w, ht, bpp, top, x, y, i, ok = 0;
+
+    if (!f)
+        return 0;
+    if (fread(h, 1, 18, f) != 18 || h[2] != 2 || (h[16] != 24 && h[16] != 32))
+        goto out;
+    w = h[12] | h[13] << 8;
+    ht = h[14] | h[15] << 8;
+    bpp = h[16] / 8;
+    top = (h[17] & 0x20) != 0;
+    if (w < SUNLOGO_W || ht < SUNLOGO_H || fseek(f, 18L + h[0] + (h[1] ? (h[5] | h[6] << 8) * ((h[7] + 7) / 8) : 0), SEEK_SET))
+        goto out;
+    row = (unsigned char *) malloc((size_t) w * bpp);
+    acc = (unsigned long *) calloc(SUNLOGO_W * SUNLOGO_H * 5, sizeof *acc);
+    if (!row || !acc)
+        goto out;
+    for (y = 0; y < ht; y++) {
+        int ty = (top ? ht - 1 - y : y) * SUNLOGO_H / ht;   /* bottom-up */
+        if (fread(row, (size_t) bpp, (size_t) w, f) != (size_t) w)
+            goto out;
+        for (x = 0; x < w; x++) {
+            unsigned long *a = acc + ((long) ty * SUNLOGO_W + (long) x * SUNLOGO_W / w) * 5;
+            unsigned char *p = row + x * bpp;
+            unsigned long al = bpp == 4 ? p[3] : 255;
+            a[0] += p[2] * al; a[1] += p[1] * al; a[2] += p[0] * al;  /* BGR(A) */
+            a[3] += al; a[4]++;
+        }
+    }
+    for (i = 0; i < SUNLOGO_W * SUNLOGO_H; i++) {
+        unsigned long *a = acc + i * 5;
+        unsigned char *d = sunlogo_data + i * 4;
+        d[0] = a[3] ? a[0] / a[3] : 0;
+        d[1] = a[3] ? a[1] / a[3] : 0;
+        d[2] = a[3] ? a[2] / a[3] : 0;
+        d[3] = a[4] ? a[3] / a[4] : 0;
+    }
+    ok = 1;
+out:
+    free(row);
+    free(acc);
+    fclose(f);
+    return ok;
+}
+
+/* without the logo: our own lettering, SUN in 5x7 blocks, 4 pixels each */
+static void makeSunLettering(void)
+{
+    static const unsigned char glyph[3][7] = {
+        { 0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e },   /* S */
+        { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e },   /* U */
+        { 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11 },   /* N */
+    };
+    int g, r, c, dx, dy;
+
+    memset(sunlogo_data, 0, sizeof sunlogo_data);
+    for (g = 0; g < 3; g++)
+        for (r = 0; r < 7; r++)
+            for (c = 0; c < 5; c++) {
+                if (!(glyph[g][r] & (0x10 >> c)))
+                    continue;
+                for (dy = 0; dy < 4; dy++)
+                    for (dx = 0; dx < 4; dx++) {
+                        int x = g * 22 + c * 4 + dx, y = 63 - (18 + r * 4 + dy);
+                        unsigned char *d = sunlogo_data + (y * SUNLOGO_W + x) * 4;
+                        d[0] = 120 + r * 12; d[1] = 110 + r * 10; d[2] = 255; d[3] = 255;
+                    }
+            }
+}
 
 static void drawSunLogo(double t)
 {
@@ -571,6 +652,8 @@ int main(int argc, char **argv)
     if (glAmixSoft3D() && !getenv("LAMECUBE_RUNS")) {
         useAtlas = 1;
         makeAtlas();
+        if (!loadSunLogo())
+            makeSunLettering();
         glGenTextures(1, &texSun);
         glBindTexture(GL_TEXTURE_2D, texSun);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
