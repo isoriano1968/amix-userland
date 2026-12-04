@@ -1,0 +1,93 @@
+Previous on core 1: disk image offsets and sizes in 64 bits.
+
+The BSP's newlib has a 32-bit off_t (Circle's newlib, BMNeXT's, has 64), so
+an image of 2 GB or more (OPENSTEP 4.2's 2gb.dd) would wrap in File_Length()
+and in the offsets scsi.c hands File_Read()/File_Write().  Those three take
+and give int64_t; core 1's own versions (c1file.c, --wrap) do the I/O.
+
+diff -ru pa/third_party/previous/src/file.c pb/third_party/previous/src/file.c
+--- a/third_party/previous/src/file.c	2026-12-04 18:13:52.379340347 +0000
++++ b/third_party/previous/src/file.c	2026-12-04 18:13:52.412141659 +0000
+@@ -373,7 +373,7 @@
+ /**
+  * Return size of file, -1 if error
+  */
+-off_t File_Length(const char *pszFileName)
++int64_t File_Length(const char *pszFileName)
+ {
+ 	FILE *hDiskFile;
+ 	off_t FileSize;
+@@ -789,7 +789,7 @@
+ /**
+  * Read data from given FILE pointer to buffer and return status
+  */
+-bool File_Read(uint8_t *data, uint32_t size, off_t offset, FILE *fp)
++bool File_Read(uint8_t *data, uint32_t size, int64_t offset, FILE *fp)
+ {
+ 	if (!fp || !data)
+ 	{
+@@ -813,7 +813,7 @@
+ /**
+  * Write data to given FILE pointer and return status
+  */
+-bool File_Write(uint8_t *data, uint32_t size, off_t offset, FILE *fp)
++bool File_Write(uint8_t *data, uint32_t size, int64_t offset, FILE *fp)
+ {
+ 	if (!fp || !data)
+ 	{
+diff -ru pa/third_party/previous/src/floppy.c pb/third_party/previous/src/floppy.c
+--- a/third_party/previous/src/floppy.c	2026-12-04 18:13:52.398105519 +0000
++++ b/third_party/previous/src/floppy.c	2026-12-04 18:13:52.415121178 +0000
+@@ -1130,7 +1130,7 @@
+ }
+ 
+ static uint32_t Floppy_CheckSize(int drive) {
+-    off_t size = File_Length(ConfigureParams.Floppy.drive[drive].szImageName);
++    int64_t size = File_Length(ConfigureParams.Floppy.drive[drive].szImageName);
+     
+     switch (size) {
+         case SIZE_720K:
+diff -ru pa/third_party/previous/src/includes/file.h pb/third_party/previous/src/includes/file.h
+--- a/third_party/previous/src/includes/file.h	2026-12-04 18:13:52.370089392 +0000
++++ b/third_party/previous/src/includes/file.h	2026-12-04 18:13:52.410224077 +0000
+@@ -32,7 +32,7 @@
+ extern uint8_t *File_ReadAsIs(const char *pszFileName, long *pFileSize);
+ extern uint8_t *File_Load(const char *pszFileName, long *pFileSize, const char * const ppszExts[]);
+ extern bool File_Save(const char *pszFileName, const uint8_t *pAddress, size_t Size, bool bQueryOverwrite);
+-extern off_t File_Length(const char *pszFileName);
++extern int64_t File_Length(const char *pszFileName);
+ extern bool File_Exists(const char *pszFileName);
+ extern bool File_DirExists(const char *psDirName);
+ extern bool File_QueryOverwrite(const char *pszFileName);
+@@ -44,8 +44,8 @@
+ extern void File_ShrinkName(char *pDestFileName, const char *pSrcFileName, int maxlen);
+ extern FILE *File_Open(const char *path, const char *mode);
+ extern FILE *File_Close(FILE *fp);
+-extern bool File_Read(uint8_t *data, uint32_t size, off_t offset, FILE *fp);
+-extern bool File_Write(uint8_t *data, uint32_t size, off_t offset, FILE *fp);
++extern bool File_Read(uint8_t *data, uint32_t size, int64_t offset, FILE *fp);
++extern bool File_Write(uint8_t *data, uint32_t size, int64_t offset, FILE *fp);
+ extern bool File_Lock(FILE *fp);
+ extern void File_UnLock(FILE *fp);
+ extern bool File_InputAvailable(FILE *fp);
+diff -ru pa/third_party/previous/src/scsi.c pb/third_party/previous/src/scsi.c
+--- a/third_party/previous/src/scsi.c	2026-12-04 18:13:52.388554560 +0000
++++ b/third_party/previous/src/scsi.c	2026-12-04 18:13:52.414453304 +0000
+@@ -180,7 +180,7 @@
+     uint32_t bs;
+ };
+ 
+-#define KNOWN_SIZE(x,n) ((off_t)x[n].c * x[n].h * x[n].s * x[n].bs)
++#define KNOWN_SIZE(x,n) ((int64_t)x[n].c * x[n].h * x[n].s * x[n].bs)
+ 
+ static const struct known_disk known_disks[] =
+ {
+@@ -194,7 +194,7 @@
+ /* Helpers */
+ static int SCSI_LookupDisk(int target) {
+     int i;
+-    off_t size = File_Length(ConfigureParams.SCSI.target[target].szImageName);
++    int64_t size = File_Length(ConfigureParams.SCSI.target[target].szImageName);
+     
+     SCSIdisk[target].size = (size < 0) ? 0 : size;
+     

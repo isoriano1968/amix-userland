@@ -1,0 +1,17 @@
+# name, version and what building and running it needs
+name     emulators/c1next
+version  0.1
+cpu      68020
+summary  NeXT emulator (Previous, by way of BMNeXT) on the Z3660's ARM core 1, run from AMIX by c1next
+# runs on the Z3660's ARM core 1: pkg and the installer leave it off a
+# machine without the board (amix-hw)
+hw       z3660-core1
+require  library/zlib
+# libamixc99.so.1 (gcc 14's specs make objects that call C99 functions NEED it)
+require  library/amixc99 >= 2
+# <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
+require  library/rtgdev
+# ztop and armbench (/root/z3660ARMCores): the core 1 program's loader
+require  sysutils/z3660-tools >= 3
+file     /root/z3660ARMCores/z3660ARM_Core_next.bin
+file     /opt/amix/bin/c1next mode=4755 owner=root group=sys
