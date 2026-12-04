@@ -581,10 +581,10 @@ class Cards(Base):
         SD card, RTG and Ethernet from kits, the Z3660 kernel has them built in"""
         k = {"mach": "a3000", "accel": "z3660", "kern": "k040", "target": "sd",
              "net": "netzen", "gfx": "rtg"}
-        self.assertEqual(plan.kernel_drivers(k), ["z3660scsi", "z3660rtg", "z3660eth"])
+        self.assertEqual(plan.kernel_drivers(k), ["z3660scsi", "z3660rtg", "z3660net"])
         # the ZZ9000 beside it, from its 040 kit
         self.assertEqual(plan.kernel_drivers(dict(k, gfx="zz9000")),
-                         ["z3660scsi", "zz9000", "z3660eth"])
+                         ["z3660scsi", "zz9000", "z3660net"])
         self.assertTrue(model.Config(sel=dict(k, gfx="zz9000")).sel["gfx"] == "zz9000")
         self.assertTrue(plan.kernel_built(k))
         z = dict(k, kern="z3opt")
@@ -655,7 +655,7 @@ class Cards(Base):
         self.assertEqual(plan.kernel_drivers(c), [])
         c.select("kern", "k040")
         self.assertEqual(plan.kernel_drivers(c), ["z3660scsi", "z3660rtg", "zz9000", "xsurf100",
-                                                  "z3660eth"])
+                                                  "z3660net"])
 
     @hoststubs.needs_kernel
 
@@ -769,7 +769,7 @@ class Cards(Base):
         self.assertTrue(h.name.startswith("unix.k040+"))
         self.assertTrue(h.missing is None or "68030 kernel only" not in h.missing)
         # the Z3660 Ethernet has no 030 kit: refused by line
-        z = plan.DriverKernel(self.src, ["z3660eth"], kern="stock")
+        z = plan.DriverKernel(self.src, ["z3660net"], kern="stock")
         self.assertIn("68040/060", z.missing)
 
 

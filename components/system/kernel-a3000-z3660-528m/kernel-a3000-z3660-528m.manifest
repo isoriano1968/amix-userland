@@ -1,10 +1,10 @@
 # name, version and what it installs: the machine profile amix-kernel-relink reads
 name     system/kernel-a3000-z3660-528m
-version  0.1
-summary  A3000 + Z3660 (68060, 528 MB) kernel profile: the driver kits /stand/unix.new is linked from
+version  0.2
+summary  A3000 + Z3660 (68060, 528 MB) kernel profile rev 3: the driver kits /stand/unix.new is linked from
 require  driver/z3660scsi
-require  driver/z3660eth-int6
-require  driver/vt040
+require  driver/z3660net-int6
+require  driver/vt040-z3660rtg
 require  driver/paula
 require  driver/random
 file     /etc/amix/kernel/profile.conf

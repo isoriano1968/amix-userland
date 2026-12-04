@@ -328,7 +328,7 @@ class Relink(unittest.TestCase):
     def test_no_kit_for_the_line(self):
         """Z3660 Ethernet exists for the 040 line only: say so, not "not installed"."""
         with self.assertRaisesRegex(kernel.KernelError, "built for the 68040/060 port kernel only"):
-            kernel.relink(base_kernel(), os.path.join(self.d, "u"), ["z3660eth"], ld=self.ld)
+            kernel.relink(base_kernel(), os.path.join(self.d, "u"), ["z3660net"], ld=self.ld)
 
     def provides_kit(self, name, objs, provides):
         """a kit whose objects are real ELF files: {file: (text globals, data size)}"""
@@ -379,17 +379,17 @@ class Relink(unittest.TestCase):
         with open(os.path.join(c, "kv.o"), "ab") as f:
             pass
         d2 = kernel.DRIVERS["zz9000eth"].with_info(kernel.kit_info(c))
-        other = self.provides_kit("z3660eth", {"kv.o": (("dev_kvmap", "dev_kvunmap"), 4)},
+        other = self.provides_kit("z3660net", {"kv.o": (("dev_kvmap", "dev_kvunmap"), 4)},
                                   ["dev_kvmap", "dev_kvunmap"])
-        d3 = kernel.DRIVERS["z3660eth"].with_info(kernel.kit_info(other))
+        d3 = kernel.DRIVERS["z3660net"].with_info(kernel.kit_info(other))
         with self.assertRaisesRegex(kernel.KernelError, "different object"):
             kernel.kit_objects(base_kernel(text=t), [drvs[0], d3], {"va2000": a,
-                               "z3660eth": other}, {"va2000": ["va_040.o", "kv.o"],
-                                                    "z3660eth": ["kv.o"]})
+                               "z3660net": other}, {"va2000": ["va_040.o", "kv.o"],
+                                                    "z3660net": ["kv.o"]})
         # an object with .data cannot be left out
         with self.assertRaisesRegex(kernel.KernelError, "has .data"):
             kernel.kit_objects(base_kernel(text=t + ["dev_kvmap", "dev_kvunmap"]), [d3],
-                               {"z3660eth": other}, {"z3660eth": ["kv.o"]})
+                               {"z3660net": other}, {"z3660net": ["kv.o"]})
         # provides= symbols are checked: defined exactly once in the result
         with self.assertRaisesRegex(kernel.KernelError, "dev_kvmap: 0 definitions"):
             kernel.check_result(elf(text_syms=("va2000open",)), [drvs[0].with_info(

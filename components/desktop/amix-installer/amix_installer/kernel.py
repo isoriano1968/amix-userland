@@ -156,8 +156,8 @@ DRIVERS = {
     "zz9000eth": Driver("zz9000eth", "ZZ9000 Ethernet", "network", "zz0", 52,
                         ("zz9000ethinfo",), lines=("030", "040"), streams=True),
     # the Z3660's Ethernet for the 68040/060 port kernel (the Z3660 kernel line
-    # has it built in): not linked by the installer until it has a 040 base
-    "z3660eth": Driver("z3660eth", "Z3660 Ethernet", "network", "zen0", 51,
+    # has it built in): io/z3660net's kit, named z3660eth up to 0.1
+    "z3660net": Driver("z3660net", "Z3660 Ethernet", "network", "zen0", 51,
                        ("z3660ethinfo", "z3660eth_kvmap", "z3660eth_kvunmap"), lines=("040",),
                        streams=True, gate="z3660net"),
     # the Z3660's SD card as a second controller of AMIX's dd/sd (b18/c40):
@@ -179,18 +179,21 @@ DRIVERS = {
                     ("a4091q", "a4092q", "a4770q", "a4091queue", "a4091_scsicard"),
                     lines=("030", "040"), bmajor=18, cmajor=40),
     # the A3000 + Z3660 kernel's own drivers as kits (amix-gate profile
-    # a3000-z3660-528m): the RTG driver with the Z3660 rows at major 49 (a
-    # second kit of io/zz9000), the Ethernet with its INT6 receive (a second
-    # kit of io/z3660net), the RTG virtual terminals, the fixed stock audio
-    # driver, /dev/paula and /dev/random
-    "zz9000-z3660": Driver("zz9000-z3660", "Z3660 RTG (zz9000)", "graphics", "zz9000", 49,
-                           ("zz9000open", "zz9000close", "zz9000read", "zz9000write",
-                            "zz9000ioctl", "zz9000mmap"), lines=("040",), init="zz9000init",
-                           gate="zz9000", form="z3660"),
-    "z3660eth-int6": Driver("z3660eth-int6", "Z3660 Ethernet (INT6)", "network", "zen0", 51,
+    # a3000-z3660-528m rev 3, port/docs/Z3660-DRIVER-NAMES.md): the Z3660 RTG
+    # with the console font (/dev/z3660rtg, major 55; host-made: Commodore's
+    # font), the Ethernet with its INT6 receive (a second kit of io/z3660net),
+    # the virtual terminals on that RTG, the fixed stock audio driver,
+    # /dev/paula and /dev/random.  /dev/zz9000 is the MNT ZZ9000's only.
+    "z3660rtg-font": Driver("z3660rtg-font", "Z3660 RTG (console font)", "graphics", "z3660rtg", 55,
+                            ("z3660rtgopen", "z3660rtgclose", "z3660rtgread", "z3660rtgwrite",
+                             "z3660rtgioctl", "z3660rtgmmap"), lines=("040",), init="z3660rtginit",
+                            gate="z3660rtg", form="font"),
+    "z3660net-int6": Driver("z3660net-int6", "Z3660 Ethernet (INT6)", "network", "zen0", 51,
                             ("z3660ethinfo",), lines=("040",), streams=True, gate="z3660net",
                             form="int6"),
-    "vt040": Driver("vt040", "RTG virtual terminals", "console", None, None, (),
+    "vt040-z3660rtg": Driver("vt040-z3660rtg", "Z3660 RTG virtual terminals", "console", None, None, (),
+                             lines=("040",), gate="vt", form="z3660rtg"),
+    "vt040": Driver("vt040", "RTG virtual terminals (zz9000)", "console", None, None, (),
                     lines=("040",), gate="vt"),
     "audio": Driver("audio", "Amiga audio (fixed)", "sound", "audio", 46, ("paula_busy",),
                     lines=("040",), streams=True),

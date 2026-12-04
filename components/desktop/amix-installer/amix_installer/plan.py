@@ -749,7 +749,7 @@ def kernel_drivers(cfg):
                                             "hw_z3660sd" in cfg.tags()):
             out.insert(0, "z3660scsi")
         if "netzen" in net:
-            out.append("z3660eth")
+            out.append("z3660net")
     return out
 
 

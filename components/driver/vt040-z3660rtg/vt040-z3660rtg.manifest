@@ -1,0 +1,11 @@
+# name, version and what it installs: the kit amix-kernel-relink links
+name     driver/vt040-z3660rtg
+version  0.1
+summary  kernel kit: virtual terminals on the Z3660 RTG (z3660rtg), Alt+F keys (68040/68060 kernels)
+file     /usr/lib/amix/kits/040/vt040-z3660rtg/vt040.o
+file     /usr/lib/amix/kits/040/vt040-z3660rtg/vt_pad.o
+file     /usr/lib/amix/kits/040/vt040-z3660rtg/patch_io_init.py
+file     /usr/lib/amix/kits/040/vt040-z3660rtg/kit_override.py
+file     /usr/lib/amix/kits/040/vt040-z3660rtg/check_relink_relocs.py
+file     /usr/lib/amix/kits/040/vt040-z3660rtg/KIT.info
+file     /usr/lib/amix/kits/040/vt040-z3660rtg/KIT.sha256
