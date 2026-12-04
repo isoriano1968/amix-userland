@@ -1004,7 +1004,7 @@ adopt_check(const struct image *im, const struct action *a, int *attrs, char *wh
 			r = ADOPT_DIFFER;
 		} else
 			r = ADOPT_SAME;
-	} else if (!strcmp(a->type, "device")) {
+	} else if (!strcmp(a->type, "driver")) {
 		mode_t ty;
 		dev_t dv;
 
@@ -1330,7 +1330,7 @@ prepare(const struct image *im, struct change *c, struct txn *t,
 					txn_op(t, OP_RENAME, tmp, p);
 				free(ft);
 			}
-		} else if (!strcmp(a->type, "device")) {
+		} else if (!strcmp(a->type, "driver")) {
 			mode_t ty;
 			dev_t dv;
 

@@ -220,9 +220,12 @@ def generate(comp_dir, contents=None, rev=None):
                             % (q(p), q(p), at.get("owner", "root"), at.get("group", "bin"),
                                at.get("mode", mode), extra, facet))
     for dpath, dtype, dmaj, dmin, at in m.get("device", []):
-        body.append("device path=%s devtype=%s major=%s minor=%s owner=%s group=%s mode=%s"
-                    % (q(dpath.lstrip("/")), dtype, dmaj, dmin, at.get("owner", "root"),
-                       at.get("group", "sys"), at.get("mode", "0600")))
+        # IPS's driver action (pkg5's tools take it: pkgrecv, pkgrepo), with
+        # the node pkg makes: path, devtype, major, minor and its attributes
+        o, g, md = at.get("owner", "root"), at.get("group", "sys"), at.get("mode", "0600")
+        body.append("driver name=%s perms=%s path=%s devtype=%s major=%s minor=%s owner=%s group=%s mode=%s"
+                    % (q(os.path.basename(dpath)), q("* %s %s %s" % (md, o, g)), q(dpath.lstrip("/")),
+                       dtype, dmaj, dmin, o, g, md))
     if m["file"]:
         listed = set(m["file"])
         # a listed directory of the stage covers everything under it

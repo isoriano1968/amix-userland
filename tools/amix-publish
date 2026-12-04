@@ -23,7 +23,7 @@ import sys
 import urllib.parse
 
 PUBLISHER = "amix"
-TYPE_ORDER = ["set", "license", "depend", "dir", "file", "hardlink", "link", "device"]
+TYPE_ORDER = ["set", "license", "depend", "dir", "file", "hardlink", "link", "driver"]
 
 REPO_CFG = """[publisher]
 prefix = %s

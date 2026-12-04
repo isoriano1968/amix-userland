@@ -232,7 +232,8 @@ content_hash(const struct action *a, const char *kind)
 	return NULL;
 }
 
-/* device actions: the node a package makes (amix-p5m's "device" line) */
+/* driver actions (IPS's type, amix-p5m's "device" line): the device node a
+   package makes, path= devtype= major= minor= */
 
 int
 device_of(const struct action *a, mode_t *type, dev_t *dev)
@@ -240,7 +241,7 @@ device_of(const struct action *a, mode_t *type, dev_t *dev)
 	const char *t = action_get(a, "devtype"), *ma = action_get(a, "major"),
 	    *mi = action_get(a, "minor");
 
-	if (strcmp(a->type, "device") || !t || !ma || !mi || (strcmp(t, "c") && strcmp(t, "b")))
+	if (strcmp(a->type, "driver") || !t || !ma || !mi || (strcmp(t, "c") && strcmp(t, "b")))
 		return 0;
 	*type = !strcmp(t, "c") ? S_IFCHR : S_IFBLK;
 	*dev = PKG_MAKEDEV((unsigned)parse_ull(ma), (unsigned)parse_ull(mi));

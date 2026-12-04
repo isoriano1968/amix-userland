@@ -764,7 +764,7 @@ verify_pkg(const struct installed *in, int quiet)
 			else if ((n = readlink(full, t, sizeof(t) - 1)) < 0 ||
 			    (t[n] = 0, target && strcmp(t, target)))
 				REPORT("points to %s, should be %s", n < 0 ? "?" : t, target ? target : "?");
-		} else if (!strcmp(a->type, "device")) {
+		} else if (!strcmp(a->type, "driver")) {
 			mode_t ty;
 			dev_t dv;
 

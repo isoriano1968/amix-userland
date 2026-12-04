@@ -92,7 +92,7 @@ struct action {
 int action_parse(const char *line, struct action *a);	/* 0 or -1 */
 void action_free(struct action *a);
 const char *action_get(const struct action *a, const char *key);
-/* a device action's node (devtype= c or b, major=, minor=): its S_IF* type
+/* a driver action's node (path=, devtype= c or b, major=, minor=): its S_IF* type
    and dev_t; 0 when the action is not one */
 int device_of(const struct action *a, mode_t *type, dev_t *dev);
 /* the n-th value of a repeated key (pkg.content-hash), or NULL */
