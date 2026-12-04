@@ -8,7 +8,8 @@
 #   S99zz9000     /etc/rc2.d: the console on the first RTG board at boot
 # Every tool takes the first RTG board (library/rtgdev: the Z3660 RTG on
 # /dev/z3660rtg, else an MNT ZZ9000 on /dev/zz9000) unless given a node.
-# Until now these were installed by hand into /usr/amiga/bin.
+# Until now these were installed by hand into /usr/amiga/bin; the scripts and
+# S99zz9000 no longer look there (amix-gate, 2026-12-04).
 COMPONENT_NAME    = rtg-tools
 COMPONENT_VERSION = 1
 

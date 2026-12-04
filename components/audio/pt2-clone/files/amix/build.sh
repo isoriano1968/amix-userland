@@ -7,6 +7,8 @@
 #   SHM_LIBS      directory with libshmsys.a (the shared libXext has XShm)
 #   AMIX_GATE     amix-gate (default beside amix-userland): core 1's zzgl.h and
 #                 bench.h for the HDMI sound
+#   RTGDEV_CFLAGS <amix/rtgdev.h> (pkg-config --cflags rtgdev): zzhdmi opens the
+#                 Z3660 through library/rtgdev
 #   m68k-elf-gcc must be on PATH.
 # zzhdmi/: library/sdl2's HDMI sound helper (the component's Makefile copies it).
 set -e
@@ -31,7 +33,7 @@ for f in "$PT2"/src/*.c "$PT2"/src/gfx/*.c "$PT2"/src/modloaders/*.c "$PT2"/src/
 	$CC $CFLAGS -c "$f" -o "$o" 2> "$o.log" || { echo "FAIL $f"; sed -n 1,15p "$o.log"; fail=1; }
 done
 o=$O/zzhdmi_board.o
-$CC $CFLAGS -I$C1/zzgl -I$C1/cores/h264bench -c "$ZZ/zzhdmi_board.c" -o "$o" 2> "$o.log" || { echo "FAIL zzhdmi_board.c"; cat "$o.log"; fail=1; }
+$CC $CFLAGS $RTGDEV_CFLAGS -I$C1/zzgl -I$C1/cores/h264bench -c "$ZZ/zzhdmi_board.c" -o "$o" 2> "$o.log" || { echo "FAIL zzhdmi_board.c"; cat "$o.log"; fail=1; }
 # libc replacements: gcc must not turn their loops back into calls to themselves
 o=$O/amix-mem.o
 $CC -O2 -fno-builtin -fno-tree-loop-distribute-patterns -c "$H/compat/amix-mem.c" -o "$o" 2> "$o.log" || { echo "FAIL amix-mem.c"; cat "$o.log"; fail=1; }
