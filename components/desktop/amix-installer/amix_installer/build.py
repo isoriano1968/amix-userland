@@ -825,15 +825,23 @@ def build_order(comps, stems, have):
     return [(s, why[s]) for s in order]
 
 
-def build_many(src_spec, stems, bundled=None, log=None):
-    """The CLI's and the window's way in: source, local repository, builds."""
+def build_many(src_spec, stems, bundled=None, log=None, add_requirements=False):
+    """The CLI's and the window's way in: source, local repository, builds.
+    The stems are built in requirement order; a requirement the repository
+    lacks is built too only when the user said yes to it (add_requirements,
+    after the requirements check asked: preflight), never silently."""
     src = source_dir(src_spec, log)
     stems = [resolve(src, s) for s in stems]
     repo = ensure_local_repo(bundled or bundled_repo(), src, log)
     order = build_order(components(src), stems, repo_versions(repo))
-    for s, by in order:
-        if by:
-            _say(log, "%s is built too: %s requires it, the repository does not have it" % (s, by))
+    added = [(s, by) for s, by in order if by]
+    if added and not add_requirements:
+        raise BuildError("not built: %s; the repository lacks what they require (%s): the "
+                         "requirements check asks whether to build it too"
+                         % (", ".join(stems), ", ".join("%s for %s" % a for a in added)))
+    for s, by in added:
+        _say(log, "%s is built too, as agreed: %s requires it, the repository does not have it"
+             % (s, by))
     stems = [s for s, _ in order]
     done = []
     for s in stems:
@@ -841,7 +849,21 @@ def build_many(src_spec, stems, bundled=None, log=None):
     return repo, done
 
 
-def main_cli(src_spec, stems, list_only=False):
+def confirm_cli(src, stems, yes=False, log=None):
+    """The requirements check of --build: what is missing is installed, and
+    what the repository lacks is built too, only on a yes (the terminal, or
+    --yes); checked again after an install."""
+    from . import preflight
+    repo = ensure_local_repo(bundled_repo(), src, log)
+    answer = "again"
+    for _ in range(3):
+        answer = preflight.ask_terminal(preflight.build_check(src, stems, repo), yes=yes)
+        if answer != "again":
+            break
+    return answer == "go"
+
+
+def main_cli(src_spec, stems, list_only=False, yes=False):
     def log(s):
         print(s, flush=True)
     try:
@@ -857,6 +879,8 @@ def main_cli(src_spec, stems, list_only=False):
                     print("%-8s %-36s %-24s source %s (%s)" % (state, stem, rv or "-", sv, rev))
             return 0
         stems = [resolve(src, s) for s in stems]       # short names; host components refused
+        if not confirm_cli(src, stems, yes, log):
+            return 1
         bad = problems()
         if bad:
             for b in bad:
@@ -868,7 +892,7 @@ def main_cli(src_spec, stems, list_only=False):
     blog = BuildLog(" ".join(stems))
     print("log: %s" % blog.path, flush=True)
     try:
-        repo, done = build_many(src, stems, log=blog.tee(log))
+        repo, done = build_many(src, stems, log=blog.tee(log), add_requirements=True)
         blog.write("local repository: %s" % repo)
         print("local repository: %s" % repo)
         return 0

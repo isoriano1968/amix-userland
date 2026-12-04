@@ -71,11 +71,16 @@ def main(argv=None):
                          "not write (never the source HDF)")
     ex.add_argument("--backup", action="store_true",
                     help="keep files of the same name in --out as <name>.<date>-<time>.bak")
+    ap.add_argument("--yes", action="store_true",
+                    help="with --build or --apply: answer yes to the requirements check (install "
+                         "the missing host packages with pkexec or sudo, build the requirements "
+                         "the repository lacks); without it the check asks on the terminal")
     ap.add_argument("--version", action="version", version="%(prog)s " + __version__)
     args = ap.parse_args(argv)
     if args.build or args.build_list:
         from . import build
-        return build.main_cli(args.build_from, args.build or [], list_only=args.build_list)
+        return build.main_cli(args.build_from, args.build or [], list_only=args.build_list,
+                              yes=args.yes)
     if args.serve:
         from . import plan, serve
         repo = args.repo or plan.default_repo()
@@ -188,6 +193,17 @@ def run_plan(args):
     if getattr(args, "overwrite", False):
         cfg.sel["existing"] = "overwrite"
         paths["overwrite_confirmed"] = True
+    if args.apply or args.net:
+        # the requirements check: what this computer lacks for the plan is
+        # installed only on a yes (the terminal, --yes)
+        from . import preflight
+        for _ in range(3):
+            answer = preflight.ask_terminal(preflight.install_check(cfg, paths), yes=args.yes)
+            if answer != "again":
+                break
+        if answer != "go":
+            return 1
+        print("")
     pl = plan.make_plan(cfg, paths, written=args.net)
     if args.net:
         return run_net(cfg, pl, paths)

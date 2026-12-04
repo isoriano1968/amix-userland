@@ -14,7 +14,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import APP_ID, __version__, fsuae, hdf, model, plan, profile, safety  # noqa: E402
+from . import APP_ID, __version__, fsuae, hdf, model, plan, preflight, profile, safety  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -1065,7 +1065,13 @@ class Window(Adw.ApplicationWindow):
         self.source_state = None
         self.show_step(0)
 
-    def _apply(self):
+    def _apply(self, checked=False, rounds=0):
+        """Write or install: the requirements check first (preflight), which
+        asks before anything missing is installed; then the plan's own
+        questions.  checked: the check passed in this run already."""
+        if not checked:
+            self._check_install(rounds)
+            return
         if self.cfg.pkg_client_missing():
             d = Adw.AlertDialog(
                 heading="Install the package client?",
@@ -1080,7 +1086,7 @@ class Window(Adw.ApplicationWindow):
                 if r == "install":
                     self.cfg.set_on("pkg", True)
                     self._sync()
-                    self._apply()
+                    self._apply(True)
             d.connect("response", answer)
             d.present(self)
             return
@@ -1108,7 +1114,7 @@ class Window(Adw.ApplicationWindow):
                     elif r == "backup":
                         self.cfg.select("existing", "backup")
                     if r in ("overwrite", "backup"):
-                        self._apply()
+                        self._apply(True)
                 d.connect("response", answer)
                 d.present(self)
                 return
@@ -1140,7 +1146,7 @@ class Window(Adw.ApplicationWindow):
             def answer(_d, r):
                 if r == "remove":
                     plan.clean_leftover(out)
-                    self._apply()
+                    self._apply(True)
             d.connect("response", answer)
             d.present(self)
             return
@@ -1148,6 +1154,10 @@ class Window(Adw.ApplicationWindow):
         files = [n for a in runs for n in a.outputs]
         body = "In %s, %d MB:\n%s" % (out, pl.write_bytes() >> 20,
                                        "\n".join("\u2022 " + n for n in files))
+        rep = getattr(self, "_req_report", None)
+        if rep is not None:
+            body += "\n\nRequirements check: everything needed is here%s." % (
+                "".join("; " + t for t in rep.target))
         if pl.existing:
             names = ", ".join(n for n, _ in pl.existing)
             body += ("\n\nKept as .bak (%d MB): %s." % (pl.existing_bytes() >> 20, names)
@@ -1164,6 +1174,55 @@ class Window(Adw.ApplicationWindow):
         d.set_default_response("cancel")
         d.connect("response", lambda _d, r: self._run_plan(pl) if r == "write" else None)
         d.present(self)
+
+    def _check_install(self, rounds=0):
+        """The requirements check of a write or an install, in a thread; its
+        result in the dialogs, a question when packages are missing."""
+        cfg, paths = self.cfg, dict(self.paths)
+
+        def work():
+            try:
+                rep, err = preflight.install_check(cfg, paths), None
+            except (OSError, ValueError) as e:
+                rep, err = None, str(e)
+            GLib.idle_add(self._install_checked, rep, err, rounds)
+        self.toast("Checking the requirements…")
+        threading.Thread(target=work, daemon=True).start()
+
+    def _install_checked(self, rep, err, rounds):
+        from .buildpage import show_check
+        if err:
+            self._alert("The requirements check failed", err)
+            return False
+        self._req_report = rep
+        d = rep.dialog()
+        if d is None:
+            self._apply(True)
+            return False
+        if rounds and rep.missing and not rep.unfixable():
+            d["body"] = ("Still missing after the install (installed, but not where the "
+                         "installer looks? check PATH):\n\n" + d["body"])
+
+        def answer(r):
+            if r == "install":
+                self.toast("Installing: " + rep.command_text())
+
+                def work():
+                    ok, text = preflight.install(rep)
+                    GLib.idle_add(self._install_done, ok, text, rounds)
+                threading.Thread(target=work, daemon=True).start()
+            elif r == "recheck":
+                self._apply(False, rounds + 1)
+            elif r == "go":
+                self._apply(True)
+        show_check(self, d, answer)
+        return False
+
+    def _install_done(self, ok, text, rounds):
+        self.toast(text[:1].upper() + text[1:])
+        if ok and rounds < 2:
+            self._apply(False, rounds + 1)
+        return False
 
     def _alert(self, heading, body):
         d = Adw.AlertDialog(heading=heading, body=body)

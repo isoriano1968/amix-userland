@@ -147,6 +147,37 @@ published first, marked **Updated** (a newer version, or new commits), with
 the date and subject of its newest commit, then **New** for what was never
 published; the group's description counts both (0.9.4).
 
+**Requirements check** (0.9.8): before anything is built, written or
+installed, the installer checks what it needs and shows the result (the
+Build tab's log, the dialogs; `--build` and `--apply` print it), and asks
+before it changes anything:
+- host tools: the AMIX cross compiler and base sysroot, GNU make, git,
+  curl, patch, Python, and the tools each chosen component's recipe runs
+  (from its Makefile and the make-rules it includes: bison and flex,
+  a host C or C++ compiler, cmake, meson and ninja, the X font tools,
+  Python 3.11 and Cython, the ARM compiler of core 1's programs, gcc
+  2.7.2.3), looked up in the PATH a build runs with;
+- the requirement graph of the chosen components against the repository and
+  the source: what comes from the repository, what is built too (a
+  requirement the repository lacks, such as library/rtgdev for
+  audio/libmikmod) and in which order, what is downloaded (upstream
+  archives, amix-gate, the Z3660 firmware sources, the Arm GNU Toolchain,
+  with sizes where the server says them), and that the source, the cache
+  and the repository have room (2 GB, 200 MB);
+- for disks and installs: pvmk, the kernel kits of the chosen cards, the
+  kernel tools and the cross linker, FS-UAE, the package repository, NetBSD's
+  syssrc for the 68040/060 kernel, the room in the output folder.
+
+Missing packages are listed with why, their size and the exact command:
+`pkexec pkg install ...` on OpenIndiana, `pkexec apt-get install -y ...` on
+Debian and Ubuntu, run only on **Install** through the system's own
+authorization dialog (the installer never sees or keeps a password; without
+pkexec it shows the `sudo` command to run in a terminal and checks again).
+Other systems get the list. What is not in the package sources, and a
+requirement neither the repository nor the source has, stop with the
+reason. A component the chosen ones need is built only after **Build All**;
+0.9.7 added it without asking. On the command line `--yes` answers yes.
+
 ## Needs
 
 Python 3.9 or later, PyGObject, GTK 4.12 or later, libadwaita 1.4 or later,
@@ -215,6 +246,7 @@ pvmk build in `$AMIX_PVMK_DIR` or `~/Sources/usr-amix/pvmk/build`
       cli.py                --plan, --apply and --serve without a window
       serve.py              Serve Packages: the repository over HTTP, Find on Network
       servepage.py          the Serve Packages tab
+      preflight.py          the requirements check before a build, write or install
       app.py                the window
       shot.py               headless screenshots
     data/                   stylesheet, desktop entry

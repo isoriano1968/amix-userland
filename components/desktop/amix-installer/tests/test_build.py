@@ -427,9 +427,9 @@ class Log(unittest.TestCase):
 
     def test_cli_failure_names_the_log(self):
         saved = {n: getattr(build, n) for n in ("LOG_DIR", "source_dir", "resolve", "problems",
-                                                "build_many")}
+                                                "build_many", "confirm_cli")}
 
-        def fail(src, stems, bundled=None, log=None):
+        def fail(src, stems, bundled=None, log=None, add_requirements=False):
             log("compiling")
             raise build.BuildError("gmake build failed:\nfatal error: pthread.h")
         err = io.StringIO()
@@ -440,6 +440,7 @@ class Log(unittest.TestCase):
                 build.resolve = lambda src, s: s
                 build.problems = lambda: []
                 build.build_many = fail
+                build.confirm_cli = lambda *a, **k: True
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
                     rc = build.main_cli(None, ["desktop/cde-apps"])
             finally:

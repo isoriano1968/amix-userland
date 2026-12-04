@@ -8,6 +8,9 @@
 #
 # The kits, pvmk and the cross assembler and linker are separate packages:
 # without them the installer still runs and its plan names what is missing.
+# Recommends: the host tools of the Build tab's recipes (gcc and g++ for
+# their build-time helpers, bison and flex for grammars) and pkexec, with
+# which the requirements check installs what a build lacks (0.9.8).
 set -eu
 
 out=${1:?usage: mkdeb.sh OUTDIR}
@@ -63,8 +66,8 @@ Version: $version-$rev
 Architecture: all
 Maintainer: isoriano1968 <81116077+isoriano1968@users.noreply.github.com>
 Installed-Size: $size
-Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-4.0 (>= 4.12), gir1.2-adw-1 (>= 1.4)
-Recommends: fs-uae, xdg-user-dirs
+Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-4.0 (>= 4.12), gir1.2-adw-1 (>= 1.4), git, make, curl, patch, pkg-config
+Recommends: gcc, g++, bison, flex, fs-uae, xdg-user-dirs, pkexec
 Section: otherosfs
 Priority: optional
 Homepage: https://github.com/isoriano1968/amix-userland

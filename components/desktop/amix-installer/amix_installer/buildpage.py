@@ -13,7 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
-from . import build, plan  # noqa: E402
+from . import build, plan, preflight  # noqa: E402
 
 LOG_LINES = 400
 AMIX_CHECK_GAP = 300        # s: a pkg refresh on AMIX checks the source at most this often
@@ -23,6 +23,30 @@ STATE_TEXT = {"new": "new", "newer": "newer version", "changed": "changed since 
 # the badge of a row: what was updated in amix-userland since it was
 # published, and what was never published
 BADGE = {"newer": ("Updated", ()), "changed": ("Updated", ()), "new": ("New", ("new",))}
+
+
+def show_check(parent, d, answer):
+    """The requirements check's dialog (preflight.Report.dialog()): heading,
+    body, the whole result below it, the responses; answer(response id)."""
+    dlg = Adw.AlertDialog(heading=d["heading"], body=d["body"])
+    det = Gtk.Label(label=d["details"], xalign=0, wrap=True, selectable=True)
+    det.add_css_class("caption")
+    det.add_css_class("monospace")
+    sc = Gtk.ScrolledWindow(min_content_height=160, max_content_height=320, propagate_natural_height=True)
+    sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    sc.set_child(det)
+    ex = Gtk.Expander(label="The whole check")
+    ex.set_child(sc)
+    dlg.set_extra_child(ex)
+    for rid, text, style in d["responses"]:
+        dlg.add_response(rid, text)
+        if style == "suggested":
+            dlg.set_response_appearance(rid, Adw.ResponseAppearance.SUGGESTED)
+    dlg.set_default_response(d["default"])
+    dlg.set_close_response(d["default"])
+    dlg.connect("response", lambda _d, r: answer(r))
+    dlg.present(parent)
+    return dlg
 
 
 def _load():
@@ -104,11 +128,13 @@ class BuildPage(object):
         t = Gtk.Label(xalign=0, wrap=True)
         t.add_css_class("title-2")
         t.set_label("Building…" if self.busy == "build" else
+                    "Checking requirements…" if self.busy == "check" else
                     "This computer cannot build yet" if bad else "Build AMIX packages here")
         col.append(t)
         sub = Gtk.Label(xalign=0, wrap=True)
         sub.add_css_class("dim-label")
-        sub.set_label("; ".join(bad) if bad else
+        sub.set_label("; ".join(bad) + ". Build checks what is missing and offers to install it."
+                      if bad else
                       "From amix-userland, with the AMIX compiler and sysroot installed on this "
                       "computer, through the same checks as every published package. What you "
                       "build goes into your own repository, which Serve Packages serves.")
@@ -189,7 +215,9 @@ class BuildPage(object):
         b = Gtk.Button(label="Build %d" % len(self.chosen) if self.chosen else "Build")
         b.add_css_class("suggested-action")
         b.add_css_class("pill")
-        b.set_sensitive(bool(self.chosen) and not bad and self.busy is None)
+        # missing tools do not grey it out: the requirements check names
+        # them and offers to install them
+        b.set_sensitive(bool(self.chosen) and self.busy is None)
         b.connect("clicked", lambda _b: self.start_build())
         bar.append(b)
         self.box.append(bar)
@@ -296,13 +324,83 @@ class BuildPage(object):
             self.start_build()
         return False
 
-    def start_build(self):
-        stems = sorted(self.chosen)
+    def start_build(self, stems=None, rounds=0):
+        """The requirements check first (preflight): the result in the log,
+        and a question when anything is missing or more is to be built;
+        the build itself only after a yes (or when nothing is missing)."""
+        stems = stems or sorted(self.chosen)
+        self.busy = "check"
+        if not rounds:
+            self.lines = []
+        self.refresh()
+        self._add_line("Checking the requirements of %s…" % ", ".join(stems))
+
+        def work():
+            try:
+                src = build.source_dir(self.src_dir or self.source, self._log)
+                repo = build.ensure_local_repo(build.bundled_repo(), src, self._log)
+                rep, err = preflight.build_check(src, stems, repo), None
+            except (build.BuildError, OSError) as e:
+                rep, err = None, str(e)
+            GLib.idle_add(self._checked, stems, rep, err, rounds)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _checked(self, stems, rep, err, rounds):
+        if err:
+            self.busy = None
+            self._add_line("FAILED: " + err)
+            self.win.toast(err)
+            self.refresh()
+            return False
+        for line in rep.text().splitlines():
+            self._add_line(line)
+        d = rep.dialog()
+        if d is None:
+            self._run_build(stems, False)
+            return False
+        if rounds and rep.missing and not rep.unfixable():
+            d["body"] = ("Still missing after the install (installed, but not where the build "
+                         "looks? check PATH):\n\n" + d["body"])
+
+        def answer(r):
+            if r == "install":
+                self._add_line("$ " + rep.command_text())
+                self.busy = "check"
+                self.refresh()
+
+                def work():
+                    ok, text = preflight.install(rep)
+                    GLib.idle_add(self._installed, stems, ok, text, rounds)
+                threading.Thread(target=work, daemon=True).start()
+            elif r == "recheck":
+                self.start_build(stems, rounds + 1)
+            elif r == "go":
+                self._run_build(stems, True)
+            else:
+                self.busy = None
+                self._add_line("Not built: the requirements check was answered with %s"
+                               % ("Close" if r == "close" else "Cancel"))
+                self.refresh()
+        show_check(self.win, d, answer)
+        return False
+
+    def _installed(self, stems, ok, text, rounds):
+        self._add_line(text)
+        if ok and rounds < 2:
+            self.start_build(stems, rounds + 1)     # checked again: then built, or asked again
+        else:
+            self.busy = None
+            self.win.toast(text[:1].upper() + text[1:])
+            self.refresh()
+        return False
+
+    def _run_build(self, stems, add):
         self.busy = "build"
-        self.lines = []
         try:
             blog = build.BuildLog(" ".join(stems))
             self.log_path = blog.path
+            for line in self.lines:
+                blog.write(line)
         except OSError as e:
             blog = None
             self.log_path = None
@@ -312,7 +410,8 @@ class BuildPage(object):
         def work():
             try:
                 repo, done = build.build_many(self.src_dir or self.source, stems,
-                                              log=blog.tee(self._log) if blog else self._log)
+                                              log=blog.tee(self._log) if blog else self._log,
+                                              add_requirements=add)
                 err = None
             except (build.BuildError, OSError) as e:
                 repo, done, err = None, [], str(e)
