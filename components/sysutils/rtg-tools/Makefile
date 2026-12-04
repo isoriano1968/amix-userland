@@ -16,7 +16,7 @@ include ../../../make-rules/shared.mk
 
 export PATH := $(AMIX_TOOLS):$(PATH)
 ZZ     = $(AMIX_GATE)/usr/src/uts/amiga/io/zz9000/overlay/usr/sys/amiga/driver/zz9000
-CFLAGS = -O2 $(AMIX_CPU_BASELINE) -fcommon -w -std=gnu89 -U__linux__ -Ulinux -D__amix__ -DSVR4 -I$(ZZ)
+CFLAGS = -O2 $(AMIX_CPU_BASELINE) -fcommon -w -std=gnu89 -U__linux__ -Ulinux -D__amix__ -DSVR4 -I$(ZZ) `$(PKG_CONFIG) --cflags rtgdev`
 PROGS  = zz9k_test zz9k_mode zz9k_modes zz9k_cat zz9k_reg zz9k_rw zz9k_maptest zz9k_monsw colorls
 SCRIPTS = zz9k_console zz9k_demo
 

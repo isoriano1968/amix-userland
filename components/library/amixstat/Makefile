@@ -12,7 +12,7 @@ include ../../../make-rules/shlib.mk
 
 export PATH := $(AMIX_TOOLS):$(PATH)
 CC     = m68k-elf-gcc $(AMIX_CPU_BASELINE)
-CFLAGS = -O2 -Wall
+CFLAGS = -O2 -Wall `$(PKG_CONFIG) --cflags rtgdev`
 
 SHLIBS                          = libamixstat.so.1
 SHLIB_ARCHIVE_libamixstat.so.1  = build/libamixstat.a

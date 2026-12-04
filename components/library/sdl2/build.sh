@@ -39,7 +39,7 @@ python3 "$H/amix/mkconfig.py" "$B/include/SDL_config.h.cmake" > "$B/include/SDL_
 # upstream builds it: the library exports SDL's API (DECLSPEC) and no more.
 CF="-O2 -mcpu=68020 -mtune=68060 -fexcess-precision=fast -fPIC -fvisibility=hidden -fno-strict-aliasing -D_REENTRANT -DUSING_GENERATED_CONFIG_H
 	-I$B/include -I$B/src -I$G/include -include $G/include/pthread.h -include $H/amix/include/SDL_amix.h
-	-I$X/include
+	-I$X/include $("$H"/../../../tools/amix-pkg-config --cflags rtgdev)
 	-Wno-implicit-int -Wno-error=incompatible-pointer-types -Wno-deprecated-declarations"
 cd "$B/src"
 # joystick, haptic and sensor are off (SDL_config.h), but SDL's core still

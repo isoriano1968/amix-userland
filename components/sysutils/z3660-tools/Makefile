@@ -17,7 +17,7 @@ include ../../../make-rules/shared.mk
 
 export PATH := $(AMIX_TOOLS):$(PATH)
 GATE   = $(AMIX_GATE)/usr/src/firmware/core1
-CFLAGS = -O2 $(AMIX_CPU_BASELINE) -fcommon -w -U__linux__ -Ulinux -D__amix__ -DSVR4 -I$(GATE)/zzgl
+CFLAGS = -O2 $(AMIX_CPU_BASELINE) -fcommon -w -U__linux__ -Ulinux -D__amix__ -DSVR4 -I$(GATE)/zzgl `$(PKG_CONFIG) --cflags rtgdev`
 PROGS  = armbench zzglstat ovloff hdmioff
 
 build:

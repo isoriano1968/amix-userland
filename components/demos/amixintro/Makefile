@@ -39,7 +39,7 @@ LIB060 = ../../library/lib060
 M060_CFLAGS = -fno-builtin-sin -fno-builtin-cos -fno-builtin-tan -fno-builtin-fmod \
 	-fno-builtin-sinf -fno-builtin-cosf -fno-builtin-tanf -fno-builtin-fmodf
 CFLAGS = -O2 -m68060 -ffast-math -fno-strict-aliasing -fcommon -U__linux__ -Ulinux -D__amix__ -DSVR4 \
-	$(M060_CFLAGS)
+	$(M060_CFLAGS) `$(PKG_CONFIG) --cflags rtgdev`
 L060   = -L$(LIB060) -lm060 -lc060
 
 # TinyGL as library/tinygl's Makefiles build it (src/Makefile with

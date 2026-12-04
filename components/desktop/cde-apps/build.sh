@@ -30,11 +30,11 @@ for app in ${*:-amixcast ztopcde amixsysmon amixdisplay amixuae amixprinters ami
 	[ $app = amixsoftware ] && net="-lsocket -lnsl"	# Find on Network (UDP)
 	m68k-elf-gcc -O2 $CPU -fno-strict-aliasing -Wno-implicit-int -Wno-implicit-function-declaration \
 	  -Wno-incompatible-pointer-types -Wno-int-conversion -DFUNCPROTO=15 \
-	  $($P --cflags $pkgs) -o $app/$app $app/$app.c -L$XTI $($P --libs $pkgs) $net
+	  $($P --cflags $pkgs rtgdev) -o $app/$app $app/$app.c -L$XTI $($P --libs $pkgs) $net
 	../../../tools/amix-fix-needed $app/$app > /dev/null	# AMIX's ld.so.1 reads NEEDED names early
 	ls -l $app/$app
 	if [ $app = amixdisplay ]; then	# the setuid helper: libc only, no X
-		m68k-elf-gcc -O2 $CPU -Wall $($P --cflags-only-I xm 2>/dev/null | sed 's/-I[^ ]*//g') \
+		m68k-elf-gcc -O2 $CPU -Wall $($P --cflags-only-I xm 2>/dev/null | sed 's/-I[^ ]*//g') $($P --cflags rtgdev) \
 		  -o amixdisplay/setlogin amixdisplay/setlogin.c
 		../../../tools/amix-fix-needed amixdisplay/setlogin > /dev/null
 		ls -l amixdisplay/setlogin

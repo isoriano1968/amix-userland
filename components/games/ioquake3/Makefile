@@ -45,7 +45,7 @@ core1: $(Z3660_TREE)
 # the window; the game itself runs on the ARM, so the 68020..68060 baseline
 c1q3:
 	mkdir -p $(BUILD_DIR)/amix
-	$(AMIX_CC) -O2 $(AMIX_CPU_BASELINE) -Wall -Wno-implicit-int -I$(Z3660_CORE1)/cores/h264bench -Ifiles/core1 \
+	$(AMIX_CC) -O2 $(AMIX_CPU_BASELINE) -Wall -Wno-implicit-int -I$(Z3660_CORE1)/cores/h264bench -Ifiles/core1 `$(PKG_CONFIG) --cflags rtgdev` \
 	    -I$(SRC)/code/client files/amix/c1q3.c -o $(BUILD_DIR)/amix/c1q3 `$(PKG_CONFIG) --cflags --libs x11`
 
 # the real image in qemu's Zynq with fake060.py as the 68k: q3dm1 loads, a
