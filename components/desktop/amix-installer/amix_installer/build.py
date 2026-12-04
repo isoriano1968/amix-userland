@@ -799,11 +799,42 @@ class BuildLog(object):
             self._f = None
 
 
+def build_order(comps, stems, have):
+    """stems, and every component they require that the repository (have:
+    repo_versions()) lacks and the source has, each after the components of
+    the list it requires: a new component (library/rtgdev, which audio/
+    libmikmod came to require) is built before what needs it, not reported
+    missing.  [(stem, None or the stem that pulled it in)]."""
+    why = {s: None for s in stems}
+    for s in stems:
+        for r in requirements(comps, s):
+            if r not in why and r not in have and r in comps:
+                why[r] = s
+    order, busy = [], set()
+
+    def visit(s):
+        if s in order or s in busy:
+            return
+        busy.add(s)
+        for r in comps.get(s, {}).get("require", []):
+            if r in why:
+                visit(r)
+        order.append(s)
+    for s in sorted(why):
+        visit(s)
+    return [(s, why[s]) for s in order]
+
+
 def build_many(src_spec, stems, bundled=None, log=None):
     """The CLI's and the window's way in: source, local repository, builds."""
     src = source_dir(src_spec, log)
     stems = [resolve(src, s) for s in stems]
     repo = ensure_local_repo(bundled or bundled_repo(), src, log)
+    order = build_order(components(src), stems, repo_versions(repo))
+    for s, by in order:
+        if by:
+            _say(log, "%s is built too: %s requires it, the repository does not have it" % (s, by))
+    stems = [s for s, _ in order]
     done = []
     for s in stems:
         done.append((s, build(src, s, repo, log)))

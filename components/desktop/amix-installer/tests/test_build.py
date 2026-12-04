@@ -90,6 +90,28 @@ class Compare(unittest.TestCase):
         comps = {"x/a": {"require": ["x/b"]}, "x/b": {"require": ["x/c", "x/a"]}, "x/c": {"require": []}}
         self.assertEqual(build.requirements(comps, "x/a"), ["x/b", "x/c"])
 
+    def test_build_order(self):
+        # the user's 2026-12-04 build: audio/libmikmod came to require the new
+        # library/rtgdev, which the repository did not have yet
+        comps = {"audio/libmikmod": {"require": ["library/rtgdev", "library/amixc99"]},
+                 "library/rtgdev": {"require": []}, "library/amixc99": {"require": []},
+                 "library/sdl2": {"require": ["library/amixc99"]},
+                 "desktop/cde-apps": {"require": ["library/sdl2", "x11/stock"]}}
+        have = {"library/amixc99": "2,2.1-3", "library/sdl2": "2,2.1-1", "audio/libmikmod": "3,2.1-1"}
+        order = build.build_order(comps, ["audio/libmikmod", "desktop/cde-apps", "library/amixc99",
+                                          "library/sdl2"], have)
+        stems = [s for s, _ in order]
+        self.assertEqual(dict(order)["library/rtgdev"], "audio/libmikmod")
+        self.assertLess(stems.index("library/rtgdev"), stems.index("audio/libmikmod"))
+        self.assertLess(stems.index("library/amixc99"), stems.index("audio/libmikmod"))
+        self.assertLess(stems.index("library/amixc99"), stems.index("library/sdl2"))
+        self.assertLess(stems.index("library/sdl2"), stems.index("desktop/cde-apps"))
+        self.assertNotIn("x11/stock", stems)            # not in the source: not built
+        self.assertEqual(len(stems), 5)
+        # a requirement the repository has is not built unasked
+        self.assertEqual(build.build_order(comps, ["audio/libmikmod"], dict(have, **{"library/rtgdev": "1"})),
+                         [("audio/libmikmod", None)])
+
     def test_vkey(self):
         self.assertGreater(build.vkey("1.10,2.1-3"), build.vkey("1.9,2.1-9"))
         self.assertGreater(build.vkey("1.0,2.1-6.2"), build.vkey("1.0,2.1-6.1"))
