@@ -55,6 +55,7 @@
 #include "bench.h"
 #include "c1q3_board.h"
 #include "keycodes.h"
+#include <amix/rtgdev.h>
 
 extern int munmap();
 extern int select();                    /* AMIX: in sys/time.h only for some */
@@ -792,8 +793,8 @@ int main(int argc, char **argv)
         len += sprintf(cmdline + len, strchr(argv[i], ' ') ? " \"%s\"" : " %s", argv[i]);
     }
 
-    if ((fd = open("/dev/zz9000", O_RDWR)) < 0 || ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0) {
-        perror("c1q3: /dev/zz9000");
+    if ((fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0)) < 0 || ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0) {
+        rtgdev_perror("c1q3", RTGDEV_Z3660);
         return 1;
     }
     ctl = (volatile unsigned long *)map(HB_CTL_OFF, PAGE);
@@ -858,7 +859,7 @@ int main(int argc, char **argv)
         return 1;
     }
     /* sound: the HDMI ring's DMA, as vplay starts it (the board's register
-       through /dev/zz9000, which stays open from root's time) */
+       through /dev/z3660rtg, which stays open from root's time) */
     reg32(REG_AUDIO_PARAM, 0);
     reg32(REG_AUDIO_VAL, C1Q3_HDMI_OFF);
     pg[C1Q3_W_VOLUME] = (unsigned long)volume;

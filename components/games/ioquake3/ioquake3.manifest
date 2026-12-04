@@ -9,6 +9,8 @@ summary  ioquake3: the whole engine and its GL on the Z3660's core 1 (q3.sh, c1q
 # machine without the board (amix-hw)
 hw       z3660-core1
 require  x11/x11r6.3
+# <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
+require  library/rtgdev
 build    library/dlmalloc
 file     /opt/ioq3/q3.sh
 file     /root/z3660ARMCores/z3660ARM_Core_q3.bin

@@ -39,6 +39,7 @@
 #include <sys/utsname.h>
 #include <errno.h>
 #include "amixstat.h"
+#include <amix/rtgdev.h>
 
 #define KBASE       0x08000000UL         /* the Z3660's: tried first */
 static unsigned long kbase = KBASE;
@@ -771,7 +772,7 @@ int ast_ifs(struct ast_if **list)
 
 /* amix-gate usr/src/firmware/core1/cores/h264bench/core1_net.h: one megabyte
    of board memory, little-endian words (the ARM's), the addresses in network
-   order; /dev/zz9000's offset 0 is 2 MB into the board */
+   order; /dev/z3660rtg's offset 0 is 2 MB into the board */
 #define C1NET_OFF       0x07900000UL
 #define C1NET_MAGIC     0x43314E54UL
 #define ZZ_FB_PHYS      0x00200000UL
@@ -789,7 +790,7 @@ int ast_c1net(struct ast_c1net *n)
 {
     memset(n, 0, sizeof *n);
     if (!c1n) {
-        int fd = open("/dev/zz9000", O_RDONLY);
+        int fd = rtgdev_open(RTGDEV_Z3660, O_RDONLY, 0);
         caddr_t p;
 
         if (fd < 0)

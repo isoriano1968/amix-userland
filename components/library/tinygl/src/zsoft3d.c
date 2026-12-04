@@ -165,6 +165,7 @@ static float lo[4], hi[4];
 
 /* TINYGL_S3D_PROF=1: where a frame's time goes, every 100 frames */
 #include <sys/time.h>
+#include <amix/rtgdev.h>
 extern int gettimeofday();
 static int prof;
 static int noswap, noclear;     /* experiments: TINYGL_S3D_NOSWAP/NOCLEAR/NOCOPY=1 */
@@ -286,7 +287,7 @@ static int s3d_open(void)
     struct zz9k_fbinfo fbi;
     char *p;
 
-    fd = open("/dev/zz9000", O_RDWR);
+    fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0);
     if (fd < 0)
         return -1;
     if (ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0 || ioctl(fd, ZZ9KIOC_GETFBINFO, &fbi) < 0)

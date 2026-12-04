@@ -13,6 +13,8 @@ require  x11/libxrandr
 # amixcast: the DLNA control point (libupnp) on Pth threads
 require  library/libupnp
 require  library/pth
+# <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
+require  library/rtgdev
 # the apps of the Z3660's core 1 are packages of their own (desktop/cde-z3660,
 # cde-amixuae, cde-amixq3), with org.amix.hw: each app's panel control comes
 # with the package that delivers the app (<app>.fp into AmixPanel)

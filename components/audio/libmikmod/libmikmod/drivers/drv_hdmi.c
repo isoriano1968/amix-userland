@@ -53,6 +53,7 @@
 #include "mikmod_internals.h"
 #include "bench.h"
 #include "zzgl.h"
+#include <amix/rtgdev.h>
 
 extern int munmap();
 
@@ -158,7 +159,7 @@ static BOOL HDMI_IsPresent(void)
 {
 	BOOL present = 0;
 
-	if ((fd = open("/dev/zz9000", O_RDWR)) >= 0) {
+	if ((fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0)) >= 0) {
 		if ((ctl = board(HB_CTL_OFF, PAGE)) != NULL) {
 			present = runs_gpu();
 			munmap((caddr_t)ctl, (size_t)PAGE);
@@ -172,7 +173,7 @@ static BOOL HDMI_IsPresent(void)
 
 static int HDMI_Init(void)
 {
-	if (!HDMI_IsPresent() || (fd = open("/dev/zz9000", O_RDWR)) < 0) {
+	if (!HDMI_IsPresent() || (fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0)) < 0) {
 		_mm_errno = MMERR_OPENING_AUDIO;
 		return 1;
 	}

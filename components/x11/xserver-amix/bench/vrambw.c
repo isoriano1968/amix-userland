@@ -1,7 +1,7 @@
 /* vrambw.c -- how fast can the 68060 write into the Z3660 RTG framebuffer?
  * (2026-10-25)  Decides what an Xzz9000 ShmPutImage fast path should use.
  *
- * Opens /dev/zz9000 next to the running X server (no SETMODE, no switch),
+ * Opens /dev/z3660rtg next to the running X server (no SETMODE, no switch),
  * maps the off-screen test area and copies a 512x320 16-bit image (327680 bytes, the
  * LamerCubeAMIX back buffer) from ordinary cacheable memory into VRAM BELOW
  * the visible screen, where nothing is shown.  Each method runs REPS times;
@@ -23,6 +23,7 @@
 #include <sys/mman.h>
 #include <sys/ioctl.h>
 #include <sys/time.h>
+#include <amix/rtgdev.h>
 
 #define ZZ9K_IOC            ('Z' << 8)
 #define ZZ9KIOC_GETINFO     (ZZ9K_IOC | 1)
@@ -149,8 +150,8 @@ int main(int argc, char **argv)
     char *base, *vram, *src, *ram, *p;
     long off, i;
 
-    fd = open("/dev/zz9000", O_RDWR);
-    if (fd < 0) { perror("/dev/zz9000"); return 1; }
+    fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0);
+    if (fd < 0) { rtgdev_perror(0, RTGDEV_Z3660); return 1; }
     if (ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0 || ioctl(fd, ZZ9KIOC_GETFBINFO, &fbi) < 0) {
         perror("ioctl"); return 1;
     }

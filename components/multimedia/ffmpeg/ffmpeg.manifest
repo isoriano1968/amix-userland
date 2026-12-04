@@ -12,6 +12,8 @@ summary  FFmpeg 4.4.8
 require  library/pth
 require  library/sdl2
 require  x11/x11r6.3
+# <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
+require  library/rtgdev
 file     /opt/ffmpeg/bin/ffmpeg
 file     /opt/ffmpeg/bin/ffplay
 file     /opt/vplay/vplay

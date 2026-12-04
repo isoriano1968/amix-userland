@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <sys/mman.h>
+#include <amix/rtgdev.h>
 
 #define FB_PHYS   0x00200000UL
 #define HDMI_OFF  0x07CE0000UL
@@ -13,11 +14,11 @@
 
 int main(void)
 {
-    int fd = open("/dev/zz9000", O_RDWR);
+    int fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0);
     char *p;
 
     if (fd < 0) {
-        perror("/dev/zz9000");
+        rtgdev_perror(0, RTGDEV_Z3660);
         return 1;
     }
     p = (char *)mmap(0, 0x8000, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (off_t)(HDMI_OFF - FB_PHYS));

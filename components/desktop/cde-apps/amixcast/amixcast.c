@@ -33,6 +33,7 @@
 #include "dlna.h"
 #include "zzav.h"                       /* core 1's player and network (ffmpeg/arm/h264bench) */
 #include "core1_net.h"
+#include <amix/rtgdev.h>
 
 #define FFPLAY      "/opt/amix/bin/ffplay"
 #define MAXNODE     8000
@@ -265,9 +266,9 @@ static int core1_fetches(void)
     if (known >= 0)
         return known;
     known = 0;
-    if ((fd = open("/dev/zz9000", O_RDONLY)) < 0)
+    if ((fd = rtgdev_open(RTGDEV_Z3660, O_RDONLY, 0)) < 0)
         return 0;
-    /* /dev/zz9000's offset 0 is 2 MB into the board (zzav.c) */
+    /* /dev/z3660rtg's offset 0 is 2 MB into the board (zzav.c) */
     z = (volatile unsigned long *)mmap(0, 4096, PROT_READ, MAP_SHARED, fd, (off_t)(ZZAV_OFF - 0x200000UL));
     n = (volatile unsigned long *)mmap(0, 4096, PROT_READ, MAP_SHARED, fd, (off_t)(C1NET_OFF - 0x200000UL));
     if (z != (void *)-1 && n != (void *)-1)

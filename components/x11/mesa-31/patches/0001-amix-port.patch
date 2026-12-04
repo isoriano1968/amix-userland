@@ -3388,7 +3388,7 @@ diff -ruN a/Mesa-3.1/src/Makefile.X11 b/Mesa-3.1/src/Makefile.X11
 diff -ruN a/Mesa-3.1/src/X/s3d.c b/Mesa-3.1/src/X/s3d.c
 --- a/Mesa-3.1/src/X/s3d.c
 +++ b/Mesa-3.1/src/X/s3d.c
-@@ -0,0 +1,1055 @@
+@@ -0,0 +1,1056 @@
 +/*
 + * s3d.c -- libs3d: the Z3660's soft3D for any rasterizer front end on AMIX
 + * (2026-10-26).  The protocol and the traps are those of TinyGL's
@@ -3433,6 +3433,7 @@ diff -ruN a/Mesa-3.1/src/X/s3d.c b/Mesa-3.1/src/X/s3d.c
 +#include <sys/ioctl.h>
 +#include <X11/Xlibint.h>
 +#include "s3d.h"
++#include <amix/rtgdev.h>
 +
 +extern int munmap();      /* not in AMIX's sys/mman.h */
 +
@@ -3773,7 +3774,7 @@ diff -ruN a/Mesa-3.1/src/X/s3d.c b/Mesa-3.1/src/X/s3d.c
 +        failed = 1;
 +        return -1;
 +    }
-+    fd = open("/dev/zz9000", O_RDWR);
++    fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0);
 +    if (fd < 0)
 +        goto fail;
 +    if (ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0 || ioctl(fd, ZZ9KIOC_GETFBINFO, &fbi) < 0)

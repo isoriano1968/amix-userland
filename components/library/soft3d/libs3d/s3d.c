@@ -42,6 +42,7 @@
 #include <sys/ioctl.h>
 #include <X11/Xlibint.h>
 #include "s3d.h"
+#include <amix/rtgdev.h>
 
 extern int munmap();      /* not in AMIX's sys/mman.h */
 
@@ -382,7 +383,7 @@ int s3d_init(Display *dpy, const char *name)
         failed = 1;
         return -1;
     }
-    fd = open("/dev/zz9000", O_RDWR);
+    fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0);
     if (fd < 0)
         goto fail;
     if (ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0 || ioctl(fd, ZZ9KIOC_GETFBINFO, &fbi) < 0)

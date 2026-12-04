@@ -5,6 +5,8 @@ version  3.5.4
 cpu      68020
 # libamixc99.so.1 (gcc 14's specs make objects that call C99 functions NEED it)
 require  library/amixc99 >= 2
+# <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
+require  library/rtgdev
 summary  OpenSSL 3.5 LTS: libcrypto and libssl
 provide  libcrypto
 provide  libssl

@@ -26,6 +26,7 @@
 #include "../arm/h264bench/zzav.h"
 #include "../arm/h264bench/bench.h"
 #include "zzav.h"
+#include <amix/rtgdev.h>
 
 extern int munmap();                    /* not in AMIX's sys/mman.h */
 
@@ -107,13 +108,13 @@ static void set_out(void)
         outh = ovl_h / vs;
 }
 
-/* /dev/zz9000, the blocks mapped, core 1's player there and idle; ovl_w, ovl_h, vs */
+/* /dev/z3660rtg, the blocks mapped, core 1's player there and idle; ovl_w, ovl_h, vs */
 static int attach(void)
 {
     struct zz9k_info info;
     double t0;
 
-    fd = open("/dev/zz9000", O_RDWR);
+    fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0);
     if (fd < 0 || ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0)
         return -1;
     board_base = info.base;

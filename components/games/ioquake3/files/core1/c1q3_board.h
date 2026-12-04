@@ -2,7 +2,7 @@
  * c1q3_board.h -- z3660ARM_Core_q3: what core 1 (the whole of ioquake3) and
  * AMIX (c1q3, the 060's helper) share in the Z3660's board memory.  Offsets
  * are from the start of board memory: the ARM sees them at 0x18000000 +
- * offset, the 68k through /dev/zz9000 (mmap offset = board offset - 2 MB).
+ * offset, the 68k through /dev/z3660rtg (mmap offset = board offset - 2 MB).
  * Words are big-endian (the 68k's order); the ARM swaps.
  *
  * The image runs alone on core 1, like uae4arm's (c1uae_board.h), and takes

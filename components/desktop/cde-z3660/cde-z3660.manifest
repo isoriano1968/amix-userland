@@ -16,6 +16,8 @@ require  library/amixc99 >= 2
 require  desktop/cde-apps
 require  library/libupnp
 require  library/pth
+# <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
+require  library/rtgdev
 file     /etc/dt/appconfig-hw/z3660-core1/appmanager/C/Desktop_Apps/AmixCast
 file     /etc/dt/appconfig-hw/z3660-core1/appmanager/C/Desktop_Apps/ZtopCDE
 file     /etc/dt/appconfig-hw/z3660-core1/icons/C/AmixCast.l.pm

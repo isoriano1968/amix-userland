@@ -7,7 +7,7 @@
  * sound comes from HDMI.  F10 or closing the game's window quits the game,
  * Stop here too (the game writes its config back first).
  *
- * The board is c1q3's (root, /dev/zz9000); amixq3 runs it and shows its
+ * The board is c1q3's (root, /dev/z3660rtg); amixq3 runs it and shows its
  * status lines.  The game data is /opt/ioq3/demoq3 (the Quake III demo) and
  * /opt/rtcw/main (your RtCW paks), the player's files ~/.q3a and ~/.wolf.  The setup is kept in ~/.amixq3; the
  * messages of c1q3 and of the engine on core 1 in ~/.q3a/amixq3.log.

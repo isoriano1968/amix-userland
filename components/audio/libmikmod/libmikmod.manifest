@@ -5,4 +5,6 @@ version  3.1.23
 cpu      68020
 summary  MikMod sound library
 require  library/ncurses
+# <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
+require  library/rtgdev
 provide  libmikmod

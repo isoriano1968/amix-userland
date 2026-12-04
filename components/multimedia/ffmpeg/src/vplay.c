@@ -67,6 +67,7 @@
 #endif
 
 #include <sys/select.h>
+#include <amix/rtgdev.h>
 #ifndef __linux__
 /* in AMIX's libc, declared in none of its headers */
 int select(int, fd_set *, fd_set *, fd_set *, struct timeval *);
@@ -779,7 +780,7 @@ static int vram_open(void)
 
 	if (opt_noaccel || !XQueryExtension(dpy, "ZZ9K-SOFT3D", &xmajor, &ev, &err))
 		return 0;
-	fd = open("/dev/zz9000", O_RDWR);
+	fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0);
 	if (fd < 0)
 		return 0;
 	if (ioctl(fd, ZZ9KIOC_GETFBINFO, &fbi) < 0 || fbi.bytes_per_pixel != 2) {

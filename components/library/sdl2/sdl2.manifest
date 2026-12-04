@@ -10,6 +10,8 @@ summary  SDL 2 for AMIX: libSDL2-2.0.so.0
 provide  sdl2
 require  x11/x11r6.3
 require  library/pth
+# <amix/rtgdev.h>: the Z3660 RTG board (/dev/z3660rtg)
+require  library/rtgdev
 file     /usr/local/bin/sdl2-config
 file     /usr/local/include/SDL2/SDL.h
 file     /usr/local/include/SDL2/SDL_assert.h

@@ -20,6 +20,7 @@
 
 #include "bench.h"
 #include "zzgl.h"
+#include <amix/rtgdev.h>
 
 extern int munmap();                    /* not in AMIX's sys/mman.h */
 
@@ -164,7 +165,7 @@ int zzhdmi_present(void)
 
     if (fd >= 0)
         return 0;                       /* open here already */
-    if ((fd = open("/dev/zz9000", O_RDWR)) < 0)
+    if ((fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0)) < 0)
         return 0;
     if ((ctl = board(HB_CTL_OFF, PAGE)) != NULL && runs_gpu() &&
         (blk = board(ZZGL_BLK_OFF, PAGE)) != NULL)
@@ -179,7 +180,7 @@ int zzhdmi_open(int div, unsigned long keep)
 
     if (fd >= 0 || (div != 1 && div != 2))
         return -1;
-    if ((fd = open("/dev/zz9000", O_RDWR)) < 0)
+    if ((fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0)) < 0)
         return -1;
     ctl = board(HB_CTL_OFF, PAGE);
     blk = board(ZZGL_BLK_OFF, PAGE);

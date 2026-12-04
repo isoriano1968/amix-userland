@@ -22,6 +22,7 @@
 #include <sys/mman.h>
 #include <sys/ioctl.h>
 #include <sys/time.h>
+#include <amix/rtgdev.h>
 
 /* the AMIX zz9000 driver's ioctls (zz9000.h) */
 #define ZZ9K_IOC            ('Z' << 8)
@@ -135,8 +136,8 @@ int main(int argc, char **argv)
     unsigned long board, a_target, a_prefs, a_state, a_points, sc;
     double t0, t;
 
-    fd = open("/dev/zz9000", O_RDWR);
-    if (fd < 0) { perror("/dev/zz9000"); return 1; }
+    fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0);
+    if (fd < 0) { rtgdev_perror(0, RTGDEV_Z3660); return 1; }
     if (ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0 || ioctl(fd, ZZ9KIOC_GETFBINFO, &fbi) < 0) {
         perror("GETINFO"); return 1;
     }

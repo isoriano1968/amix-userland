@@ -50,6 +50,7 @@
 #include <sys/ioctl.h>
 #include <sys/time.h>
 #include "zzmpeg.h"
+#include <amix/rtgdev.h>
 
 extern int munmap();                    /* not in AMIX's sys/mman.h */
 
@@ -182,7 +183,7 @@ int zzm_open(const char *file, int x, int y, int verb)
     rate = n > 0 ? mux_rate(buf, n) : 0;
     if (rate <= 0 || lseek(f, 0L, SEEK_SET) < 0)
         goto fail;
-    fd = open("/dev/zz9000", O_RDWR);
+    fd = rtgdev_open(RTGDEV_Z3660, O_RDWR, 0);
     if (fd < 0 || ioctl(fd, ZZ9KIOC_GETINFO, &info) < 0)
         goto fail;
     /* info.board_size is the framebuffer's part only; with ZZ9K_MAP_BOARD

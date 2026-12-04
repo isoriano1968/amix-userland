@@ -5,7 +5,7 @@
  * Amiga's picture is (the RTG overlay, drawn by core 1, never through X),
  * and the window's keys, mouse and joystick go to the Amiga.
  *
- * The board is c1uae's (root, /dev/zz9000); amixuae runs it and talks to
+ * The board is c1uae's (root, /dev/z3660rtg); amixuae runs it and talks to
  * it through a pipe, one command a line (see c1uae.c).
  *
  * In the Amiga's window:

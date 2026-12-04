@@ -54,6 +54,7 @@
 #include <Xm/MessageB.h>
 #include <Xm/Protocols.h>
 #include <Xm/AtomMgr.h>
+#include <amix/rtgdev.h>
 
 #define SYSFILE     "/etc/dt/config/rtg-mode"
 #define USERFILE    ".amixdisplay"
@@ -94,6 +95,12 @@ static const struct card *read_card(void)
         if (fscanf(f, "%31s", s) != 1)
             s[0] = 0;
         fclose(f);
+    }
+    if (!s[0]) {                /* no amix-card: the first RTG board's, as Xamix-dt */
+        struct rtgdev v[RTGDEV_MAX];
+
+        if (rtgdev_list(v, RTGDEV_MAX) > 0)
+            strcpy(s, v[0].card);
     }
     for (i = 0; cards[i].id; i++)
         if (strcmp(cards[i].id, s) == 0)

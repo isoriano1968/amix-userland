@@ -23,6 +23,7 @@
 #include <time.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <amix/rtgdev.h>
 
 #define FILE_   "/etc/dt/config/rtg-mode"
 #define TMP     "/etc/dt/config/rtg-mode.new"
@@ -83,6 +84,12 @@ int main(int argc, char **argv)
             if (fscanf(f, "%31s", card) != 1)
                 card[0] = 0;
             fclose(f);
+        }
+        if (!card[0]) {         /* no amix-card: the first RTG board's, as Xamix-dt */
+            struct rtgdev v[RTGDEV_MAX];
+
+            if (rtgdev_list(v, RTGDEV_MAX) > 0)
+                strcpy(card, v[0].card);
         }
         if (strcmp(card, "cirrus") == 0) {
             tab = cirrus_sizes;
