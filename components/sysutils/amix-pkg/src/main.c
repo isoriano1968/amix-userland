@@ -13,7 +13,7 @@
 
 #include "pkg.h"
 
-#define VERSION_STRING	"0.5.7"
+#define VERSION_STRING	"0.5.8"
 
 static struct image im;
 

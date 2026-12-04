@@ -5,7 +5,8 @@
 # defaults make it fail with "Not enough space" or "Out of memory".  exec, so
 # that dtlogin's signals (reset, terminate) reach the server itself.
 # The card is the server's choice: /etc/X11/amix-card (the AMIX Installer
-# writes it: cirrus for the Picasso II, zz9000, z3660).  Mode: $RTG_MODE, else
+# writes it: cirrus for the Picasso II, zz9000, z3660), else the first RTG
+# board's (rtgls -c).  Mode: $RTG_MODE, else
 # the first word of /etc/dt/config/rtg-mode (on the Picasso II only one of
 # its sizes), else 1920x1080 on the Z3660 RTG and the card's own default on
 # the others (the Picasso II: 1024x768).
@@ -15,6 +16,12 @@ MODE=${RTG_MODE-}
 # the first word of line 1 only: the line may carry a comment after the mode
 [ -z "$MODE" ] && [ -r /etc/dt/config/rtg-mode ] && MODE=`awk 'NR == 1 { print $1; exit }' /etc/dt/config/rtg-mode`
 CARD=`cat /etc/X11/amix-card 2> /dev/null`
+# no amix-card: the first RTG board's card (rtgls, library/rtgdev: z3660 for
+# the Z3660 RTG on /dev/z3660rtg, zz9000 for an MNT ZZ9000), given as -card
+if [ -z "$CARD" ] && [ -x /usr/local/bin/rtgls ]; then
+	CARD=`/usr/local/bin/rtgls -c 2> /dev/null`
+	[ -z "$CARD" ] || set -- "$@" -card "$CARD"
+fi
 # a saved mode the card cannot show would stop the server at every start:
 # the Picasso II (cirrus) has 640x480, 800x600 and 1024x768 (its default)
 if [ "$CARD" = cirrus ]; then

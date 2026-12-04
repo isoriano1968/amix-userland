@@ -3,7 +3,7 @@
 #   make test    a host build, its unit tests and tests/run.sh against tests/repo
 #   make stage   build/stage/usr/bin/pkg
 COMPONENT_NAME    = amix-pkg
-COMPONENT_VERSION = 0.5.7
+COMPONENT_VERSION = 0.5.8
 
 include ../../../make-rules/shared.mk
 
@@ -11,14 +11,16 @@ export PATH := $(AMIX_TOOLS):$(PATH)
 SRC      = $(filter-out src/amix-hw.c,$(wildcard src/*.c))
 HW_SRC   = src/amix-hw.c src/hw.c src/util.c
 HDR      = src/pkg.h
+# <amix/rtgdev.h> from the tree (hw.c): a header, no package dependency
+RTGDEV_INC = ../../library/rtgdev/files
 HOSTCC  ?= cc
-HOSTFLAGS = -O2 -g -Wall -Wextra -std=c99 -D_POSIX_C_SOURCE=200809L -DPKG_TESTING -Isrc
+HOSTFLAGS = -O2 -g -Wall -Wextra -std=c99 -D_POSIX_C_SOURCE=200809L -DPKG_TESTING -Isrc -I$(RTGDEV_INC)
 
 build: $(BUILD_DIR)/pkg $(BUILD_DIR)/amix-hw
 
 # 68020 to 68060: pkg runs on every AMIX machine, an A3000 with its 030 too
 # (the AMIX baseline, doc/CPU-TARGET-68020-60.md)
-CFLAGS68 = -O2 $(AMIX_CPU_BASELINE) -D__amix__ -D__svr4__ -DSVR4 -Wall -Isrc
+CFLAGS68 = -O2 $(AMIX_CPU_BASELINE) -D__amix__ -D__svr4__ -DSVR4 -Wall -Isrc -I$(RTGDEV_INC)
 OBJ68    = $(patsubst src/%.c,$(BUILD_DIR)/obj/%.o,$(SRC))
 HW_OBJ68 = $(patsubst src/%.c,$(BUILD_DIR)/obj/%.o,$(HW_SRC))
 
