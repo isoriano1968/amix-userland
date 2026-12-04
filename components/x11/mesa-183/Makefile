@@ -7,10 +7,10 @@ COMPONENT_SHA256  = aaf17638dcf5a90b93b6389e152fdc9ef147768b09598f24d2c5cf482fcf
 # amix-gate's core1 at a pinned commit: Mesa's patch (zz3660, the NEON paths),
 # build/xbuild.py, libgl-amix.sh and zzgl; patches/ makes their compilers and
 # the X headers settable (AMIX_TOOLS, ARM, X11_INCLUDE)
-GATE_COMMIT       = ecb6fcf36ba7017bf695c0244d979ab26aa5b2f9
+GATE_COMMIT       = 74ea21b2e3c3db14e298f8217a5886e04b51ce56
 GATE_ARCHIVE      = amix-gate-$(GATE_COMMIT).tar.gz
 GATE_URL          = https://github.com/isoriano1968/amix-gate/archive/$(GATE_COMMIT).tar.gz
-GATE_SHA256       = 31f472a71136a8c9e39a5d91795b077c9036ebabde485a0e73b75f450e475906
+GATE_SHA256       = de166e4f8a881521efe86bed1a5a463045f1f17a77dc2e1061bd73e7e277bbab
 CLEAN_FILES       = $(COMPONENT_ARCHIVE) $(GATE_ARCHIVE)
 
 include ../../../make-rules/shared.mk
