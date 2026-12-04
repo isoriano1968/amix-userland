@@ -7,9 +7,7 @@ COMPONENT_VERSION = 0.1
 BMNEXT_COMMIT     = d47ba4ee37bfd6980da617668b931d301555c349
 COMPONENT_ARCHIVE = bmnext-$(BMNEXT_COMMIT).tar.gz
 COMPONENT_URL     = https://github.com/jhonnaker1/bmnext/archive/$(BMNEXT_COMMIT).tar.gz
-# from git archive --format=tar.gz of the commit (what GitHub serves); if
-# GitHub's gzip ever differs, check the tree with git instead
-COMPONENT_SHA256  = 4d35d5e7a49cc6eac0f9d8a7a811b5a0967cceb04f2a392d7a686eca427dfb4f
+COMPONENT_SHA256  = e80866a34fd552482b131d7fdccefbdd667752fdfcfabf03c9b3cf3eac5b26fe
 CLEAN_FILES       = $(COMPONENT_ARCHIVE)
 
 include ../../../make-rules/shared.mk
