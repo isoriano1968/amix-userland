@@ -7,5 +7,6 @@ summary  The amix core for the Z3660's ARM core 1: GL server, H.264 player, zzcr
 hw       z3660-core1
 # armbench (/root/z3660ARMCores) loads it; S98z3660core at boot
 require  sysutils/z3660-tools >= 3
-build    x11/mesa-183
+# x11/mesa-183's source tree builds libOSMesa.a for the ARM (make arm), as
+# for games/ioquake3: no installed package needed
 file     /root/z3660ARMCores/z3660ARM_Core_amix.bin
