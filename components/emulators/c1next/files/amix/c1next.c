@@ -478,14 +478,51 @@ static void cfg_add(const char *s)
     }
 }
 
-/* Previous reads a section's keys wherever the section header appears
-   again (cfgopts.c takes the last value), so ours simply follow the file's */
+/* Previous (cfgopts.c) reads only the FIRST [section] header's lines, up to
+   the next header, and a later line beats an earlier one: so a key goes at
+   the end of its section's first block, and a new section at the end */
 static void cfg_set(const char *section, const char *key, const char *value)
 {
-    char b[1400];
+    char hdr[80], line[1400];
+    char *p = cfg, *end;
+    int n, h;
 
-    sprintf(b, "\n[%s]\n%s = %.1300s\n", section, key, value);
-    cfg_add(b);
+    sprintf(hdr, "[%s]", section);
+    h = (int)strlen(hdr);
+    sprintf(line, "%s = %.1300s\n", key, value);
+    n = (int)strlen(line);
+    for (;;) {
+        if (!strncmp(p, hdr, (size_t)h) && (p[h] == '\n' || p[h] == '\r' || p[h] == ' '))
+            break;
+        p = strchr(p, '\n');
+        if (!p)
+            break;
+        p++;
+    }
+    if (!p || !*p) {
+        if (cfg_len && cfg[cfg_len - 1] != '\n')
+            cfg_add("\n");
+        cfg_add(hdr);
+        cfg_add("\n");
+        cfg_add(line);
+        return;
+    }
+    /* the end of this block: the next line starting with '[', or the end */
+    end = strchr(p, '\n');
+    while (end && end[1] && end[1] != '[')
+        end = strchr(end + 1, '\n');
+    end = end ? end + 1 : cfg + cfg_len;
+    if (end > cfg + cfg_len)
+        end = cfg + cfg_len;
+    if (cfg_len + n >= (int)sizeof(cfg) - 1)
+        return;
+    if (end == cfg + cfg_len && cfg_len && cfg[cfg_len - 1] != '\n') {
+        cfg_add("\n");
+        end = cfg + cfg_len;
+    }
+    memmove(end + n, end, (size_t)(cfg + cfg_len - end) + 1);
+    memcpy(end, line, (size_t)n);
+    cfg_len += n;
 }
 
 int main(int argc, char **argv)
