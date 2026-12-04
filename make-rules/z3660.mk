@@ -24,3 +24,25 @@ $(Z3660_TOP)/Z3660-$(Z3660_COMMIT)/.unpacked:
 	mv $(Z3660_TOP)/unpack.tmp/Z3660-$(Z3660_COMMIT) $(Z3660_TOP)/Z3660-$(Z3660_COMMIT)
 	rmdir $(Z3660_TOP)/unpack.tmp
 	touch $@
+
+# The Arm GNU Toolchain 14.2.Rel1 itself, pinned, for a recipe that needs its
+# newlib exactly as on the PC (ARM_GNU_TREE, then PATH=$(ARM_GNU):...):
+# Debian's gcc-arm-none-eabi installs gcc's freestanding <stdint.h>, which
+# never includes newlib's, so <inttypes.h> has no PRIu64 and FFmpeg's
+# libavformat does not build with it.
+ARM_GNU_VERSION = 14.2.rel1
+ARM_GNU_NAME    = arm-gnu-toolchain-$(ARM_GNU_VERSION)-x86_64-arm-none-eabi
+ARM_GNU_URL     = https://developer.arm.com/-/media/Files/downloads/gnu/$(ARM_GNU_VERSION)/binrel/$(ARM_GNU_NAME).tar.xz
+ARM_GNU_SHA256  = 62a63b981fe391a9cbad7ef51b17e49aeaa3e7b0d029b36ca1e9c3b2a9b78823
+ARM_GNU_TOP    := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))../build/arm-gnu)
+ARM_GNU_TREE    = $(ARM_GNU_TOP)/$(ARM_GNU_NAME)/.unpacked
+ARM_GNU         = $(ARM_GNU_TOP)/$(ARM_GNU_NAME)/bin
+
+$(ARM_GNU_TOP)/$(ARM_GNU_NAME)/.unpacked:
+	mkdir -p $(ARM_GNU_TOP)
+	test -f $(ARM_GNU_TOP)/$(ARM_GNU_NAME).tar.xz || { curl -fsL -o $(ARM_GNU_TOP)/$(ARM_GNU_NAME).tar.xz.tmp $(ARM_GNU_URL) && \
+		mv $(ARM_GNU_TOP)/$(ARM_GNU_NAME).tar.xz.tmp $(ARM_GNU_TOP)/$(ARM_GNU_NAME).tar.xz; }
+	echo "$(ARM_GNU_SHA256)  $(ARM_GNU_TOP)/$(ARM_GNU_NAME).tar.xz" | sha256sum -c --quiet -
+	rm -rf $(ARM_GNU_TOP)/$(ARM_GNU_NAME)
+	tar xJf $(ARM_GNU_TOP)/$(ARM_GNU_NAME).tar.xz -C $(ARM_GNU_TOP)
+	touch $@

@@ -28,7 +28,8 @@ C1    = $(BUILD_DIR)/core1
 MESA  = ../../x11/mesa-183/build/core1
 LWIP  = $(Z3660)/z3660-firmware/Z-TURN/vitis_ide/design_1_wrapper/ps7_cortexa9_0/standalone_domain/bsp/ps7_cortexa9_0/libsrc/lwip213_v1_1/src/lwip-2.1.3/src
 JOBS ?= 4
-C1ENV = PATH=$(ARM):$$PATH
+# the Arm GNU Toolchain, pinned (make-rules/z3660.mk: Debian's has no PRIu64 for FFmpeg)
+C1ENV = PATH=$(ARM_GNU):$$PATH
 
 $(GATE_ARCHIVE):
 	curl -fL --retry 3 -o $@.part $(GATE_URL)
@@ -51,8 +52,8 @@ $(C1)/.unpacked: $(COMPONENT_ARCHIVE) $(GATE_ARCHIVE) $(OSSL_ARCHIVE)
 	cp $(OSSL_ARCHIVE) $(C1)/dl/
 	touch $@
 
-build: $(Z3660_TREE) $(C1)/.unpacked
-	$(MAKE) -C ../../x11/mesa-183 arm
+build: $(Z3660_TREE) $(ARM_GNU_TREE) $(C1)/.unpacked
+	$(MAKE) -C ../../x11/mesa-183 arm ARM=$(ARM_GNU)
 	mkdir -p $(C1)/build/arm $(C1)/src
 	ln -sf $(abspath $(MESA))/build/arm/libOSMesa.a $(C1)/build/arm/libOSMesa.a
 	ln -sfn $(abspath $(MESA))/src/mesa-18.3.6 $(C1)/src/mesa-18.3.6
