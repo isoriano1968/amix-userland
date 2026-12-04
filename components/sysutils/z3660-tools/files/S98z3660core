@@ -11,9 +11,9 @@
 # left in board memory by itself when it restarts (a long reset) and counts
 # no load: -load is then refused with -4 and the program goes in by -reload.
 #
-# Install as /etc/rc2.d/S98z3660core.
+# Installed as /etc/rc2.d/S98z3660core by sysutils/z3660-tools.
 
-PATH=/sbin:/usr/sbin:/usr/bin
+PATH=/sbin:/usr/sbin:/usr/bin:/usr/local/bin
 export PATH
 
 DIR=/root/z3660ARMCores
@@ -21,6 +21,8 @@ AB=$DIR/armbench
 
 case "$1" in
 ''|start)
+	# no Z3660 (rtgls, library/rtgdev): nothing to load, nothing to say
+	rtgls -t z3660 2> /dev/null || exit 0
 	if [ ! -h $DIR/default -a ! -f $DIR/default ]; then
 		echo "INFO: Z3660 core 1: no $DIR/default, nothing loaded"
 		exit 0

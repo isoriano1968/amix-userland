@@ -3,11 +3,15 @@
 #   zzglstat   the GL core's counters and ring (amix-gate core1/tools)
 #   ovloff     the video overlay off (amix-gate core1/tools)
 #   hdmioff    silence on the HDMI sound ring (tools/net/hdmioff.c)
+#   S98z3660core  /etc/rc2.d: the default core 1 program at boot (files/)
+# They find the board through library/rtgdev (<amix/rtgdev.h>, rtgls):
+# /dev/z3660rtg on a kit kernel, the older kernels' /dev/zz9000 by the
+# driver's answer.
 # armbench is where the core images are, /root/z3660ARMCores (the launchers of
 # vplay, ffplay, amixcast, lamerintro and halloween call it there; the q3,
 # uae and wolf cores are packaged there), with a link in /opt/amix/bin.
 COMPONENT_NAME    = z3660-tools
-COMPONENT_VERSION = 1
+COMPONENT_VERSION = 2
 
 include ../../../make-rules/shared.mk
 
@@ -33,6 +37,9 @@ stage:
 	cp $(BUILD_DIR)/zzglstat $(BUILD_DIR)/ovloff $(BUILD_DIR)/hdmioff $(STAGE_DIR)/opt/amix/bin/
 	chmod 755 $(STAGE_DIR)/root/z3660ARMCores/armbench $(STAGE_DIR)/opt/amix/bin/zzglstat \
 		$(STAGE_DIR)/opt/amix/bin/ovloff $(STAGE_DIR)/opt/amix/bin/hdmioff
+	mkdir -p $(STAGE_DIR)/etc/rc2.d
+	cp files/S98z3660core $(STAGE_DIR)/etc/rc2.d/
+	chmod 744 $(STAGE_DIR)/etc/rc2.d/S98z3660core
 	$(manifest_files)
 	$(CPU_SCAN) $(STAGE_DIR)
 
