@@ -1,7 +1,7 @@
 # name, version and what building and running it needs
 name     sysutils/z3660-tools
 version  3
-summary  Z3660 tools: armbench (core 1 images), ztop, zzglstat, ovloff, hdmioff, S98z3660core
+summary  Z3660 tools: armbench (core 1 images), ztop, c1net, zzglstat, ovloff, hdmioff, S98z3660core
 # the Z3660 board (its /dev/z3660rtg and core 1): pkg and the installer leave
 # it off a machine without the board (amix-hw)
 hw       z3660-core1
@@ -16,5 +16,6 @@ file     /opt/amix/bin/armbench
 file     /opt/amix/bin/zzglstat
 file     /opt/amix/bin/ovloff
 file     /opt/amix/bin/ztop
+file     /opt/amix/bin/c1net
 file     /opt/amix/bin/hdmioff
 file     /etc/rc2.d/S98z3660core
