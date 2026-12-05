@@ -140,6 +140,11 @@ static unsigned long dev_size(int dfd)
     return lo * 512UL;
 }
 
+/* the caller (c1next is setuid root and becomes root through and through
+   until it drops back to these) */
+static uid_t ruid;
+static gid_t rgid;
+
 /* may this caller have DEV raw?  root, or a line of /etc/c1next.disks */
 static int dev_allowed(const char *dev)
 {
@@ -147,7 +152,7 @@ static int dev_allowed(const char *dev)
     char line[1100];
     int ok = 0;
 
-    if (getuid() == 0)
+    if (ruid == 0)
         return 1;
     if (!(f = fopen("/etc/c1next.disks", "r")))
         return 0;
@@ -610,6 +615,8 @@ int main(int argc, char **argv)
     long volume = 256;
     char text[C1NX_TEXT_LEN], b[1400], romname[C1NX_NAME_LEN];
     double last_status = 0;
+    ruid = getuid();
+    rgid = getgid();
     unsigned long last_hb = ~0UL;
     int ret = 0, dead = 0, in_dead = 0;
     struct stat st;
@@ -686,7 +693,7 @@ int main(int argc, char **argv)
         ovl_x = (info.width - PIC_W) / 2;
         ovl_y = (info.height - PIC_H) / 2;
     }
-    if (getuid() != 0 && strcmp(core, "/root/z3660ARMCores/z3660ARM_Core_next.bin")) {
+    if (ruid != 0 && strcmp(core, "/root/z3660ARMCores/z3660ARM_Core_next.bin")) {
         fprintf(stderr, "c1next: -core is for root only\n");
         return 2;
     }
@@ -706,6 +713,12 @@ int main(int argc, char **argv)
                             "(no C1LD_FEAT_BLK): update it, or give the image as -hd %d FILE\n", disk[i], i);
             return 1;
         }
+    /* armbench runs through /bin/sh, which drops a set-user-id root back to the
+       caller: be root all the way (real ids too) until the drop below */
+    if (geteuid() == 0 && (setgid(0) < 0 || setuid(0) < 0)) {
+        perror("c1next: setuid 0");
+        return 1;
+    }
     if (core_ready(core) < 0)
         return 1;
     nx[C1NX_W_OWNER] = (unsigned long)getpid();
@@ -727,7 +740,7 @@ int main(int argc, char **argv)
         {   /* never an Amiga/AMIX disk (an RDB in block 0) for a user: the root disk is one */
             static char b0[512];
 
-            if (getuid() != 0 && read(k, b0, 512) == 512 &&
+            if (ruid != 0 && read(k, b0, 512) == 512 &&
                 (!memcmp(b0, "RDSK", 4) || !memcmp(b0, "rdsk", 4))) {   /* AMIX writes it in lower case */
                 fprintf(stderr, "c1next: %s holds an Amiga or AMIX disk (RDSK), not a NeXT image: refused\n", dev);
                 return 1;
@@ -744,7 +757,7 @@ int main(int argc, char **argv)
         npre++;
     }
     /* from here on as the caller: the files are theirs */
-    if (setgid(getgid()) < 0 || setuid(getuid()) < 0) {
+    if (setgid(rgid) < 0 || setuid(ruid) < 0) {
         perror("c1next: setuid");
         return 1;
     }
