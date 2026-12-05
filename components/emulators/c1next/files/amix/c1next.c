@@ -726,8 +726,9 @@ int main(int argc, char **argv)
         {   /* never an Amiga/AMIX disk (an RDB in block 0) for a user: the root disk is one */
             static char b0[512];
 
-            if (getuid() != 0 && read(k, b0, 512) == 512 && !memcmp(b0, "RDSK", 4)) {
-                fprintf(stderr, "c1next: %s holds an Amiga disk (RDSK), not a NeXT image: refused\n", dev);
+            if (getuid() != 0 && read(k, b0, 512) == 512 &&
+                (!memcmp(b0, "RDSK", 4) || !memcmp(b0, "rdsk", 4))) {   /* AMIX writes it in lower case */
+                fprintf(stderr, "c1next: %s holds an Amiga or AMIX disk (RDSK), not a NeXT image: refused\n", dev);
                 return 1;
             }
         }
