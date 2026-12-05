@@ -23,7 +23,8 @@
  *                            whose hdf on the SD card is the NeXT's image (stock firmware);
  *                            root, or a line naming it in /etc/c1next.disks, may use one
  *     -zscsi N UNIT          SCSI disk N is the Z3660 SCSI unit UNIT (0-6: scsiUNIT in
- *                            z3660cfg.txt), that is -hd N /dev/rdsk/c<8+UNIT>d0s0
+ *                            z3660cfg.txt), that is -hd N /dev/rdsk/c<8+UNIT in hex>d0s0
+ *                            (unit 0 c8d0, 1 c9d0, 2 cad0 ... 6 ced0)
  *     -cd N PATH|FILE        the same as a CD-ROM (SD card path if it starts with SD:)
  *     -ro                    the disks are not written
  *     -cfg FILE              a previous.cfg to start from (the options above win)
@@ -641,13 +642,13 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(argv[i], "-zscsi") && i + 2 < argc) {
             /* SCSI disk N is the Z3660 SCSI unit UNIT (an hdf on the SD card,
-               stock firmware): AMIX's z3660scsi names unit u c<8+u>d0 */
+               stock firmware): AMIX's z3660scsi names unit u c<8+u in hex>d0 (cad0 = unit 2) */
             const int n = atoi(argv[i + 1]), u = atoi(argv[i + 2]);
             static char znames[7][40];
 
             if (n < 0 || n > 6 || u < 0 || u > 6)
                 usage();
-            sprintf(znames[n], "AMIX:/dev/rdsk/c%dd0s0", 8 + u);
+            sprintf(znames[n], "AMIX:/dev/rdsk/c%xd0s0", 8 + u);
             disk[n] = znames[n];
             dtype[n] = 1;
             i += 2;
