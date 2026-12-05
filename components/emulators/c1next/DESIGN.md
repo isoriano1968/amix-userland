@@ -112,3 +112,21 @@ restart, power, volume, stop). See the comment at the top of
 `files/amix/c1next.c`.
 
 ROMs and NeXT software are not in this component.
+
+## Board state, 2026-12-05 (OPENSTEP disk on a Z3660 SCSI unit)
+
+- os42.hdf (the OPENSTEP 4.2 m68k disk, 2gb.dd less its last 512-byte block: the
+  firmware's upload takes Content-Length through atoi, so 2^31 bytes do not fit; the
+  NeXT partition ends 64 KB before the end) is on the card at 1:/hdf/os42.hdf, read
+  back with the same sha256. z3660cfg.txt has `hdf7 hdf/os42.hdf`, preset3.txt
+  (the A3000's active preset: its scsiN lines win) has `scsi4 7`. files/tools/z3up.sh
+  did it from the P52 (waits for the web server, boot menu C then P; backs up the live
+  config first); z3restore.sh puts the backups back.
+- AMIX names Z3660 unit n c<8+n in hex>d0: unit 2 is cad0 (AMIX's swap disk), unit 4
+  ccd0. AMIX shows the NeXT label (dlV3, PreviousHDD-512) at ccd0s0 block 0.
+- c1next runs armbench through system(); /bin/sh drops a set-user-id root back to the
+  caller, so a user's start failed ("armbench ... failed") whenever core 1 ran another
+  core (after a cold boot). c1next now becomes root through and through until its drop.
+- Open: started from ID 4 the NeXT stayed in the ROM (no disk boot); the A3000 dropped
+  off the network around a raw read of ccd0 near its end. Not yet explained: needs
+  amixnext.log from a run with `SCSI disk 0 from: Z3660 SCSI ID 4`.
