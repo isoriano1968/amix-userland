@@ -18,7 +18,12 @@
  *     -mem MB                the NeXT's memory: 8 16 32 (default) 64
  *     -sd N PATH             SCSI disk N (0-6) is PATH on the Z3660's SD card
  *                            ("next/os42.dd": core 0 serves it, firmware with C1LD_FEAT_BLK)
- *     -hd N FILE             SCSI disk N is FILE on AMIX (served from here: slower)
+ *     -hd N FILE             SCSI disk N is FILE on AMIX (served from here: slower);
+ *                            FILE may be a raw disk, /dev/rdsk/cUd0s0: a Z3660 SCSI unit
+ *                            whose hdf on the SD card is the NeXT's image (stock firmware);
+ *                            root, or a line naming it in /etc/c1next.disks, may use one
+ *     -zscsi N UNIT          SCSI disk N is the Z3660 SCSI unit UNIT (0-6: scsiUNIT in
+ *                            z3660cfg.txt), that is -hd N /dev/rdsk/c<8+UNIT>d0s0
  *     -cd N PATH|FILE        the same as a CD-ROM (SD card path if it starts with SD:)
  *     -ro                    the disks are not written
  *     -cfg FILE              a previous.cfg to start from (the options above win)
@@ -105,9 +110,53 @@ static unsigned long log_seen, in_head, in_tail_seen;
 static struct { char path[1024]; char name[C1NX_NAME_LEN]; unsigned long size, flags; } files[C1NX_MAX_FILES];
 static int nfiles;
 
-/* the block server's files (AMIX:/ names) */
-static struct { FILE *f; int used; } bfiles[C1BK_MAX_HANDLES];
+/* the block server's files (AMIX:/ names): plain files, or raw disks
+   (/dev/rdsk/...: a Z3660 SCSI unit holding the NeXT's image, opened as
+   root before c1next drops root, when /etc/c1next.disks lists it) */
+static struct { int fd, used, dev; unsigned long size; } bfiles[C1BK_MAX_HANDLES];
+static struct { char name[1024]; int fd; unsigned long size; } pre[7];
+static int npre;
 static int serving, ro;
+
+/* a raw disk's size: stat says 0 for a device, so find its last readable
+   512-byte block (AMIX's off_t is 32 bits: at most 2 GB) */
+static unsigned long dev_size(int dfd)
+{
+    static char blk[512];
+    unsigned long lo = 0, hi = 0x400000UL;  /* blocks: [lo, hi) holds the end */
+
+    if (lseek(dfd, 0L, SEEK_SET) < 0 || read(dfd, blk, 512) != 512)
+        return 0;
+    lo = 1;
+    while (lo < hi) {                       /* the first block that cannot be read */
+        unsigned long mid = lo + (hi - lo) / 2;
+
+        if (lseek(dfd, (off_t)(mid * 512UL), SEEK_SET) == (off_t)(mid * 512UL) && read(dfd, blk, 512) == 512)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo * 512UL;
+}
+
+/* may this caller have DEV raw?  root, or a line of /etc/c1next.disks */
+static int dev_allowed(const char *dev)
+{
+    FILE *f;
+    char line[1100];
+    int ok = 0;
+
+    if (getuid() == 0)
+        return 1;
+    if (!(f = fopen("/etc/c1next.disks", "r")))
+        return 0;
+    while (!ok && fgets(line, sizeof(line), f)) {
+        line[strcspn(line, " \t\n")] = 0;
+        ok = line[0] == '/' && !strcmp(line, dev);
+    }
+    fclose(f);
+    return ok;
+}
 
 static double now(void)
 {
@@ -279,14 +328,20 @@ static int bk_serve(void)
     case C1BK_OP_OPEN:
     case C1BK_OP_SIZE: {
         struct stat s;
-        int wr = op == C1BK_OP_OPEN && bk[C1BK_W_ARG] && !ro;
+        int wr = op == C1BK_OP_OPEN && bk[C1BK_W_ARG] && !ro, k, p;
+        unsigned long size;
 
-        if (stat(name, &s) < 0) {
+        for (p = 0; p < npre && strcmp(pre[p].name, name); p++)
+            ;
+        if (p < npre)
+            size = pre[p].size;
+        else if (stat(name, &s) < 0) {
             st = C1BK_E_NOENT;
             break;
-        }
+        } else
+            size = (unsigned long)s.st_size;
         bk[C1BK_W_RES_SIZE_HI] = 0;
-        bk[C1BK_W_RES_SIZE_LO] = (unsigned long)s.st_size;
+        bk[C1BK_W_RES_SIZE_LO] = size;
         if (op == C1BK_OP_SIZE)
             break;
         for (i = 0; i < C1BK_MAX_HANDLES && bfiles[i].used; i++)
@@ -295,14 +350,22 @@ static int bk_serve(void)
             st = C1BK_E_NOMEM;
             break;
         }
-        if (!(bfiles[i].f = fopen(name, wr ? "r+b" : "rb"))) {
+        if (p < npre)
+            k = dup(pre[p].fd);
+        else
+            k = open(name, wr ? O_RDWR : O_RDONLY);
+        if (k < 0) {
             st = C1BK_E_NOENT;
             break;
         }
+        bfiles[i].fd = k;
+        bfiles[i].dev = p < npre;
+        bfiles[i].size = size;
         bfiles[i].used = 1;
         bk[C1BK_W_RES_HANDLE] = (unsigned long)i;
         if (verbose)
-            fprintf(stderr, "c1next: serving %s (%ld bytes%s)\n", name, (long)s.st_size, wr ? "" : ", read only");
+            fprintf(stderr, "c1next: serving %s (%lu bytes%s%s)\n", name, size, bfiles[i].dev ? ", raw disk" : "",
+                    wr ? "" : ", read only");
         break;
     }
     case C1BK_OP_CLOSE:
@@ -316,28 +379,41 @@ static int bk_serve(void)
             break;
         }
         if (op == C1BK_OP_CLOSE) {
-            fclose(bfiles[h].f);
+            close(bfiles[h].fd);
             bfiles[h].used = 0;
             break;
         }
-        if (op == C1BK_OP_SYNC) {
-            fflush(bfiles[h].f);
-            break;
-        }
-        if (bk[C1BK_W_OFF_HI] || len > C1BK_BUF_SIZE) {   /* AMIX's files: under 2 GB */
+        if (op == C1BK_OP_SYNC)
+            break;                  /* write() went to the file or the raw disk already */
+        if (bk[C1BK_W_OFF_HI] || len > C1BK_BUF_SIZE || off > 0x7FFFFFFFUL) {   /* AMIX: 32-bit off_t */
             st = C1BK_E_INVAL;
             break;
         }
-        if (fseek(bfiles[h].f, (long)off, SEEK_SET) < 0) {
+        if (bfiles[h].dev && ((off | len) & 511)) {     /* a raw disk: whole blocks only */
+            st = C1BK_E_INVAL;
+            break;
+        }
+        if (lseek(bfiles[h].fd, (off_t)off, SEEK_SET) != (off_t)off) {
             st = C1BK_E_IO;
             break;
         }
-        if (op == C1BK_OP_READ)
-            bk[C1BK_W_RES_LEN] = (unsigned long)fread(bkbuf, 1, (size_t)len, bfiles[h].f);
-        else if (ro)
+        if (op == C1BK_OP_READ) {
+            long r = (long)read(bfiles[h].fd, bkbuf, (size_t)len);
+
+            if (r < 0)
+                st = C1BK_E_IO;
+            else
+                bk[C1BK_W_RES_LEN] = (unsigned long)r;
+        } else if (ro)
             st = C1BK_E_ROFS;
-        else
-            bk[C1BK_W_RES_LEN] = (unsigned long)fwrite(bkbuf, 1, (size_t)len, bfiles[h].f);
+        else {
+            long r = (long)write(bfiles[h].fd, bkbuf, (size_t)len);
+
+            if (r < 0)
+                st = C1BK_E_IO;
+            else
+                bk[C1BK_W_RES_LEN] = (unsigned long)r;
+        }
         break;
     }
     default:
@@ -458,7 +534,7 @@ static void on_signal(int s)
 static void usage(void)
 {
     fprintf(stderr, "usage: c1next -rom ROM [-machine cube030|cube|station|turbo] [-color] [-mem MB]\n"
-                    "              [-sd N PATH] [-hd N FILE] [-cd N PATH|FILE] [-ro] [-cfg FILE]\n"
+                    "              [-sd N PATH] [-hd N FILE] [-zscsi N UNIT] [-cd N PATH|FILE] [-ro] [-cfg FILE]\n"
                     "              [-set SECTION.KEY=VALUE] [-at X Y] [-fps N] [-volume N] [-core FILE] [-v]\n");
     exit(2);
 }
@@ -563,6 +639,19 @@ int main(int argc, char **argv)
             dtype[n] = !strcmp(argv[i], "-cd") ? 2 : 1;     /* SD_HARDDISK 1, SD_CD 2 */
             i += 2;
         }
+        else if (!strcmp(argv[i], "-zscsi") && i + 2 < argc) {
+            /* SCSI disk N is the Z3660 SCSI unit UNIT (an hdf on the SD card,
+               stock firmware): AMIX's z3660scsi names unit u c<8+u>d0 */
+            const int n = atoi(argv[i + 1]), u = atoi(argv[i + 2]);
+            static char znames[7][40];
+
+            if (n < 0 || n > 6 || u < 0 || u > 6)
+                usage();
+            sprintf(znames[n], "AMIX:/dev/rdsk/c%dd0s0", 8 + u);
+            disk[n] = znames[n];
+            dtype[n] = 1;
+            i += 2;
+        }
         else if (!strcmp(argv[i], "-ro")) ro = 1;
         else if (!strcmp(argv[i], "-cfg") && i + 1 < argc) cfgfile = argv[++i];
         else if (!strcmp(argv[i], "-set") && i + 1 < argc && nsets < 32) sets[nsets++] = argv[++i];
@@ -619,6 +708,39 @@ int main(int argc, char **argv)
     if (core_ready(core) < 0)
         return 1;
     nx[C1NX_W_OWNER] = (unsigned long)getpid();
+    /* raw disks (-hd N /dev/rdsk/...): opened now, as root, if allowed */
+    for (i = 0; i < 7; i++) {
+        const char *dev = disk[i] && !strncmp(disk[i], "AMIX:/dev/", 10) ? disk[i] + 5 : NULL;
+        int k;
+
+        if (!dev)
+            continue;
+        if (!dev_allowed(dev)) {
+            fprintf(stderr, "c1next: %s: a raw disk needs root, or a line naming it in /etc/c1next.disks\n", dev);
+            return 1;
+        }
+        if ((k = open(dev, ro || dtype[i] == 2 ? O_RDONLY : O_RDWR)) < 0) {
+            perror(dev);
+            return 1;
+        }
+        {   /* never an Amiga/AMIX disk (an RDB in block 0) for a user: the root disk is one */
+            static char b0[512];
+
+            if (getuid() != 0 && read(k, b0, 512) == 512 && !memcmp(b0, "RDSK", 4)) {
+                fprintf(stderr, "c1next: %s holds an Amiga disk (RDSK), not a NeXT image: refused\n", dev);
+                return 1;
+            }
+        }
+        strncpy(pre[npre].name, dev, sizeof(pre[npre].name) - 1);
+        pre[npre].fd = k;
+        pre[npre].size = dev_size(k);
+        fprintf(stderr, "c1next: %s: raw disk, %lu bytes\n", dev, pre[npre].size);
+        if (!pre[npre].size) {
+            fprintf(stderr, "c1next: %s: cannot read it\n", dev);
+            return 1;
+        }
+        npre++;
+    }
     /* from here on as the caller: the files are theirs */
     if (setgid(getgid()) < 0 || setuid(getuid()) < 0) {
         perror("c1next: setuid");
@@ -792,7 +914,7 @@ int main(int argc, char **argv)
     }
     for (i = 0; i < C1BK_MAX_HANDLES; i++)
         if (bfiles[i].used)
-            fclose(bfiles[i].f);
+            close(bfiles[i].fd);
     overlay(0);
     show_log();
     nx[C1NX_W_OWNER] = 0;

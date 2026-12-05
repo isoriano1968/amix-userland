@@ -19,6 +19,11 @@
  *                          (the kernel takes Alt/Amiga + Help, Alt + F-keys
  *                          and Alt + Esc before X: never use those)
  *
+ * The NeXT's disk on stock Z3660 firmware: upload the image to the SD card
+ * (the Z3660's web page), name it in z3660cfg.txt as an hdf with a SCSI ID,
+ * and choose "Z3660 SCSI ID n" for SCSI disk 0: AMIX sees that unit as a raw
+ * disk and c1next serves it to core 1.
+ *
  * The disks: a name starting with "SD:" is a file on the Z3660's SD card
  * (SD:next/os42.dd; core 0 reads it for core 1, which needs a Z3660 firmware
  * with the block server), anything else a file on AMIX (served by c1next:
@@ -68,7 +73,7 @@
 #define NDISK       3       /* SCSI targets 0, 1 (disks) and 2 (CD-ROM) */
 
 static XtAppContext app;
-static Widget top, mach_menu, mach_btn[4], mem_menu, mem_btn[4], tf_rom, tf_disk[NDISK], tg_color, tg_ro,
+static Widget top, mach_menu, mach_btn[4], mem_menu, mem_btn[4], scsi_menu, scsi_btn[8], tf_rom, tf_disk[NDISK], tg_color, tg_ro,
               b_start, b_stop, b_reset, b_power, status, emu_shell, emu_area;
 static const char *machines[4] = { "cube030", "cube", "station", "turbo" };
 static const char *mach_labels[4] = { "NeXT Computer (68030)", "NeXTcube (68040)", "NeXTstation (68040)",
@@ -76,6 +81,9 @@ static const char *mach_labels[4] = { "NeXT Computer (68030)", "NeXTcube (68040)
 static int machine = 2;
 static const int mems[4] = { 8, 16, 32, 64 };
 static int mem = 2;
+/* SCSI disk 0 from a Z3660 SCSI ID (an hdf on the SD card, in z3660cfg.txt):
+   -1 = the field */
+static int scsi_id = -1;
 static pid_t child = -1;
 static FILE *to_c1;
 static int from_c1 = -1;
@@ -189,6 +197,7 @@ static void settings_load(void)
             set_field(tf_disk[line[4] - '0'], v, D_DISK);
         if (!strcmp(line, "color")) XmToggleButtonSetState(tg_color, atoi(v), False);
         if (!strcmp(line, "ro")) XmToggleButtonSetState(tg_ro, atoi(v), False);
+        if (!strcmp(line, "scsi") && atoi(v) >= -1 && atoi(v) <= 6) scsi_id = atoi(v);
     }
     fclose(f);
 }
@@ -208,7 +217,7 @@ static void settings_save(void)
         fprintf(f, "disk%d=%s\n", i, s = XmTextFieldGetString(tf_disk[i]));
         XtFree(s);
     }
-    fprintf(f, "color=%d\nro=%d\n", XmToggleButtonGetState(tg_color), XmToggleButtonGetState(tg_ro));
+    fprintf(f, "color=%d\nro=%d\nscsi=%d\n", XmToggleButtonGetState(tg_color), XmToggleButtonGetState(tg_ro), scsi_id);
     fclose(f);
 }
 
@@ -526,6 +535,7 @@ static void start(Widget w, XtPointer cd, XtPointer cb)
         XtFree(v);
         any |= *disk[i] != 0;
     }
+    any |= scsi_id >= 0;
     if (!*rom) {
         say("A NeXT ROM is needed (~/Documents/AmixNeXT/ROMs).");
         return;
@@ -550,8 +560,16 @@ static void start(Widget w, XtPointer cd, XtPointer cb)
     argv[argc++] = ms;
     argv[argc++] = "-rom";
     argv[argc++] = rom;
+    if (scsi_id >= 0) {                 /* disk 0: the Z3660 SCSI unit (c1next -zscsi) */
+        static char ids[12];
+
+        sprintf(ids, "%d", scsi_id);
+        argv[argc++] = "-zscsi";
+        argv[argc++] = "0";
+        argv[argc++] = ids;
+    }
     for (i = 0; i < NDISK; i++) {
-        if (!*disk[i])
+        if (!*disk[i] || (i == 0 && scsi_id >= 0))
             continue;
         sprintf(ns[i], "%d", i);
         if (i == NDISK - 1)
@@ -758,6 +776,13 @@ static void mach_cb(Widget w, XtPointer cd, XtPointer cb)
     machine = (int)(long)cd;
 }
 
+static void scsi_cb(Widget w, XtPointer cd, XtPointer cb)
+{
+    (void)w; (void)cb;
+    scsi_id = (int)(long)cd - 1;
+    XtSetSensitive(tf_disk[0], scsi_id < 0);
+}
+
 static void mem_cb(Widget w, XtPointer cd, XtPointer cb)
 {
     (void)w; (void)cb;
@@ -804,6 +829,8 @@ int main(int argc, char **argv)
 {
     static const char *mem_labels[4] = { "8 MB", "16 MB", "32 MB", "64 MB" };
     static const char *disk_labels[NDISK] = { "SCSI disk 0", "SCSI disk 1", "CD-ROM" };
+    static const char *scsi_labels[8] = { "the file below", "Z3660 SCSI ID 0", "Z3660 SCSI ID 1", "Z3660 SCSI ID 2",
+                                          "Z3660 SCSI ID 3", "Z3660 SCSI ID 4", "Z3660 SCSI ID 5", "Z3660 SCSI ID 6" };
     Widget form, last, row, sep;
     XColor black;
     Pixmap p;
@@ -824,7 +851,11 @@ int main(int argc, char **argv)
                   XmNleftAttachment, XmATTACH_WIDGET, XmNleftWidget, mach_menu, XmNleftOffset, 12, NULL);
     XtManageChild(mem_menu);
 
-    tf_rom = file_row(form, mach_menu, "ROM", D_ROM);
+    scsi_menu = option_menu(form, "scsiid", "SCSI disk 0 from", scsi_labels, 8, scsi_btn, scsi_cb);
+    XtVaSetValues(scsi_menu, XmNtopAttachment, XmATTACH_WIDGET, XmNtopWidget, mach_menu, XmNtopOffset, 4,
+                  XmNleftAttachment, XmATTACH_FORM, XmNleftOffset, 8, NULL);
+    XtManageChild(scsi_menu);
+    tf_rom = file_row(form, scsi_menu, "ROM", D_ROM);
     last = tf_rom;
     for (i = 0; i < NDISK; i++) {
         tf_disk[i] = file_row(form, last, disk_labels[i], D_DISK);
@@ -871,6 +902,8 @@ int main(int argc, char **argv)
     settings_load();
     XtVaSetValues(mach_menu, XmNmenuHistory, mach_btn[machine], NULL);
     XtVaSetValues(mem_menu, XmNmenuHistory, mem_btn[mem], NULL);
+    XtVaSetValues(scsi_menu, XmNmenuHistory, scsi_btn[scsi_id + 1], NULL);
+    XtSetSensitive(tf_disk[0], scsi_id < 0);
     XtRealizeWidget(top);
     if (take_files(argc, argv))
         XtAppAddTimeOut(app, 500, autostart, NULL);
