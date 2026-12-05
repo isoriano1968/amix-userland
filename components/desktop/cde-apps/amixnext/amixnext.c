@@ -33,6 +33,8 @@
  * a disk among them the NeXT starts at once.
  *
  * The last setup in ~/.amixnext (one key=value a line).
+ *
+ *   amixnext [-start] [FILE ...]   -start: start the last setup at once
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -670,9 +672,13 @@ static int is_rom(const char *path)
 
 static int take_files(int argc, char **argv)
 {
-    int i, k, disk = 0, cleared = 0;
+    int i, k, disk = 0, cleared = 0, go = 0;
 
     for (i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "-start")) {
+            go = 1;
+            continue;
+        }
         if (is_rom(argv[i])) {
             set_field(tf_rom, argv[i], D_ROM);
             continue;
@@ -687,7 +693,7 @@ static int take_files(int argc, char **argv)
         else if (disk < NDISK - 1)
             set_field(tf_disk[disk++], argv[i], D_DISK);
     }
-    return disk > 0;
+    return disk > 0 || go;
 }
 
 static void autostart(XtPointer cd, XtIntervalId *id)
